@@ -927,10 +927,12 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
     if (finishReminding || !RESEND_API_KEY || !REPORT_FROM_EMAIL || !PUBLIC_URL) return; finishReminding = true;
     try {
       const now = Date.now();
+      const storedKeys = new Set(listReports().map(r => r.photoKey).filter(Boolean));   // reports already finished and stored on the server
       for (const { key, s } of drafts.all()) {
         const m = s.meta || {};
         if (s.finalizedAt || s._byOwner || s.submittedId || s._serverReportId || s.unpaidId || s.editOf || s.ownerEdit) continue;
         if (typeof s.signatureDataUrl === 'string' && /^data:image\//.test(s.signatureDataUrl)) continue;   // signed → finishes by itself
+        if (s.photoKey && storedKeys.has(s.photoKey)) continue;   // the report is already finished (and maybe signed) on the server — the phone's last backup sync never landed, so this backup still looks "in progress". Don't nag.
         if (!(s.rooms || []).length || !m.address) continue;                        // a real start: setup done, rooms present
         if ((s._finishReminders || 0) >= FR_MAX) continue;
         if ((s._reminders || []).some(x => !/auto/i.test(x.via || ''))) continue;   // the owner already reminded by hand
