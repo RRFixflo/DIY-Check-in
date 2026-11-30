@@ -2631,6 +2631,9 @@ function submitSetup(){
   state.earlier = basedOn;
   state.rooms = basedOn ? rooms : walkOrder(rooms);
   state.activeRoomId = state.rooms[0].id;
+  ensurePhotoKey(state);   // fix the photo key from the very start, so the online backup always carries it: if the
+                           // server ever rebuilds this report from the backup (a finish whose last sync never landed),
+                           // it reuses this same key, and the photo links in the phone's own PDF keep working.
   state.view = 'capture';
   clearSetupDraft();
   state.tracked = {}; track('report_started', 1);
