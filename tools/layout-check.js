@@ -11,7 +11,7 @@ const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.arg
 const adminPw = arg('--admin') || process.env.ADMIN_PASSWORD || '';
 const WIDTHS = [360, 390, 768, 1024, 1280, 1440];
 const PUBLIC = ['/', '/how-it-works', '/pricing', '/faq', '/contact', '/privacy', '/buy', '/my-report', '/agents', '/inventory-companies',
-  '/landlords', '/certificates', '/property-report', '/guides', '/checklists', '/inventory-template', '/inventory-clerk', '/floor-plan', '/us', '/app'];
+  '/landlords', '/certificates', '/property-report', '/guides', '/checklists', '/inventory-template', '/inventory-clerk', '/floor-plan', '/us', '/inventory-for-self-managing-landlords', '/feedback', '/reviews', '/app'];
 const ADMIN = ['/admin', '/admin#reports', '/admin#sales', '/admin#enquiries', '/admin#progress', '/admin#landlords', '/admin#access', '/admin/analytics'];
 const shots = path.join(__dirname, 'layout-shots'); fs.mkdirSync(shots, { recursive: true });
 
@@ -67,7 +67,8 @@ function inspect(){
     if (adminPw) await page.request.post(base + '/admin/login', { form: { password: adminPw }, headers: { Origin: base } }).catch(() => {});
     for (const p of PUBLIC.concat(adminPw ? ADMIN : [])) {
       try {
-        await page.goto(base + p, { waitUntil: 'networkidle', timeout: 30000 });
+        await page.goto(base + p, { waitUntil: 'load', timeout: 30000 });
+        await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});   // pages with a Turnstile widget never go fully idle
         await page.waitForTimeout(400);
         const probs = await page.evaluate(inspect);
         if (probs.length) {

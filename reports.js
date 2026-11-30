@@ -260,6 +260,7 @@ async function emailCopy(r, to, kind, account){
   const link = PUBLIC_URL && r.photoKey ? PUBLIC_URL + '/report/' + r.photoKey : '';   // view and download online
   const sign = PUBLIC_URL && r.photoKey ? PUBLIC_URL + '/sign/' + r.photoKey : '';
   const buy = PUBLIC_URL ? PUBLIC_URL + '/buy' : '', agents = PUBLIC_URL ? PUBLIC_URL + '/agents' : '';   // repeat business
+  let fb = ''; try { fb = require('./feedback').linkFor(REPORTS_DIR, r, PUBLIC_URL); } catch (e) {}   // feedback (feedback.js), not on the agent's copy
   const text = (kind === 'agent' ? [
     'A tenant has finished a ' + type.toLowerCase() + ' report using your DIY Inventory link.', '',
     'Property: ' + (r.address || '—'), 'Completed by: ' + (r.signedBy || r.inspectorName || '—'), when ? 'Finished: ' + when : '', r.rooms ? 'Contents: ' + r.rooms + ' rooms, ' + r.photos + ' photos' : '', '',
@@ -273,6 +274,7 @@ async function emailCopy(r, to, kind, account){
     sign ? 'To check and sign it, or send it to your tenant to sign: ' + sign : '', '',
     PUBLIC_URL ? (account ? 'It is also in your landlord dashboard, with the property: ' + PUBLIC_URL + '/account#reports' : 'Keep it with the property in a free landlord account (certificate reminders, rent and receipts): ' + PUBLIC_URL + '/account/sign-up') : '', '',
     buy ? 'Another property to do? Buy a report at ' + buy + ' — or, for several, a prepaid pack works out cheaper: ' + agents + '.' : '', '',
+    fb ? 'How did it go? Tell us in a minute: ' + fb : '', '',
     'DIY Inventory'
   ] : [
     'Here is your ' + type.toLowerCase() + ' report for ' + (r.address || 'the property') + '.', '',
@@ -280,6 +282,7 @@ async function emailCopy(r, to, kind, account){
     attach ? 'The report is attached as a PDF. Keep this email: it is your copy.' : 'The report is too large to attach.', link ? 'View and download it online at any time: ' + link : '',
     sign ? 'To have it checked and signed by the other party (tenant or landlord), send them this link: ' + sign : '', '',
     buy ? 'Need another? Do your own check-in, check-out or inspection for £29.99: ' + buy : '', '',
+    fb ? 'How did it go? Tell us in a minute: ' + fb : '', '',
     'DIY Inventory'
   ]).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   try {
@@ -1709,7 +1712,7 @@ ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
     addSec(safe(() => certs.adminHTML()));
     adminSections.forEach(f => addSec(safe(() => f(req))));
     addSec(safe(messagesHTML)); addSec(safe(() => drafts.draftsHTML())); addSec(safe(activityHTML)); addSec(safe(() => codesHTML(req))); addSec(safe(() => agentsHTML(req)));
-    const GROUPS = [['sales', 'Sales', '💷', ['purchases', 'floorplans', 'seoauto']], ['marketing', 'Marketing', '📣', ['marketing']], ['enquiries', 'Enquiries', '✉️', ['inbox', 'agentleads', 'clerkleads', 'messages', 'bookings', 'prleads']],
+    const GROUPS = [['sales', 'Sales', '💷', ['purchases', 'floorplans', 'seoauto']], ['marketing', 'Marketing', '📣', ['marketing']], ['enquiries', 'Enquiries', '✉️', ['inbox', 'agentleads', 'clerkleads', 'messages', 'feedback', 'bookings', 'prleads']],
       ['work', 'In progress', '📝', ['drafts', 'inspections', 'midterm']], ['landlords', 'Landlords', '🏠', ['landlords']], ['access', 'Access & links', '🔑', ['agents', 'codes', 'activity']]];
     const known = new Set(GROUPS.flatMap(g => g[3]));
     const groups = GROUPS.map(([k, label, icon, ids]) => ({ k, label, icon, secs: ids.map(id => secs.find(x => x.id === id)).filter(Boolean) }))

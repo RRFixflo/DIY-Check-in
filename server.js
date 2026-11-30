@@ -58,6 +58,9 @@ app.get(['/health', '/healthz'], (req, res) => res.json({ ok: true }));
 }
 // Visit and funnel counts for /admin/analytics (no cookies, no IP addresses kept): analytics.js.
 analytics.mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, codeAccess: reports.codeAccess, isPurchase: purchases.isToken, clientIp: reports.clientIp, limiter: reports.limiter, PUBLIC_BASE: process.env.PUBLIC_URL || '' });
+// Cloudflare Turnstile on the public website's POST forms, only once TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set: turnstile.js.
+const turnstile = require('./turnstile');
+app.use(turnstile.middleware(reports.clientIp));
 app.get('/favicon.ico', (req, res) => res.type('png').sendFile(path.join(__dirname, 'public', 'icons', 'favicon-32.png')));
 // Phones look for these at the root when a page doesn't name its icon.
 app.get(['/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'], (req, res) => res.type('png').sendFile(path.join(__dirname, 'public', 'icons', 'apple-touch-icon.png')));
@@ -335,6 +338,7 @@ function faqLd(body){
 let seoOverride = pg => pg;   // seoauto.js: titles tuned from Search Console
 function renderPage(pg, req, notice){
   pg = seoOverride(pg);
+  notice = notice || turnstile.retryNotice(req);   // back from a form whose security check failed
   const key = pg.key;
   // The home page's house photo follows the visitor's country (Cloudflare's header; ?country= to preview): a British brick house
   // in the UK, Cobh's houses in Ireland, an American house in the US and Canada, a modern home in Australia / NZ, a villa in the UAE and Gulf, a neutral house elsewhere. No header (robots, local): the UK one.
@@ -355,10 +359,10 @@ function renderPage(pg, req, notice){
   const base = canonicalBase(req), inAcc = require('./landlords').signedIn(req);   // signed-in landlords see "My dashboard"
   // Functions as replacements, so a "$" in a title (e.g. a landlord's own address) is taken literally. pg.head: a page's own <head> extras.
   if (pg.lang) html = html.replace('<html lang="en-GB">', '<html lang="' + pg.lang + '">');
-  return fill(html).replace('{{TITLE}}', () => escHtml(pg.title)).replace('{{OG_TITLE}}', () => escHtml(pg.og || pg.title))
+  return turnstile.page(fill(html).replace('{{TITLE}}', () => escHtml(pg.title)).replace('{{OG_TITLE}}', () => escHtml(pg.og || pg.title))
     .replace('{{HEAD_EXTRA}}', () => VERIFY + '\n' + jsonLd(pg, base) + (pg.head ? '\n' + pg.head : ''))
     .split('{{ACCOUNT_LINK_TEXT}}').join(inAcc ? 'My dashboard' : 'Sign in').split('{{ACCOUNT_MENU_TEXT}}').join(inAcc ? 'My landlord dashboard' : 'Sign in (landlords)')
-    .split('{{DESCRIPTION}}').join(escHtml(pg.desc)).split('{{BASE}}').join(escHtml(base)).split('{{PATH}}').join(pg.path).split('{{CSS_V}}').join(CSS_V).split('{{USD}}').join(fx.usd(29.99));
+    .split('{{DESCRIPTION}}').join(escHtml(pg.desc)).split('{{BASE}}').join(escHtml(base)).split('{{PATH}}').join(pg.path).split('{{CSS_V}}').join(CSS_V).split('{{USD}}').join(fx.usd(29.99)), pg.path);
 }
 function sitePage(key, req, notice){ return renderPage(Object.assign({ key }, SITE[key]), req, notice); }
 function paywallPage(reason, req){
@@ -396,6 +400,11 @@ require('./adland').mount(app, { renderPage });
 const costPaths = require('./costcalc').mount(app, { renderPage }).paths;
 // Search pages for bulk buyers (inventory software for letting agents, landlords' app, tenant self check-in): agentseo.js.
 const agentSeo = require('./agentseo').mount(app, { renderPage });
+// For landlords who let and manage their own property (no agent): /inventory-for-self-managing-landlords, selflet.js.
+const selfLet = require('./selflet').mount(app, { renderPage });
+// Customer feedback (/feedback, linked from the finished-report emails), the owner's approvals on /admin, and /reviews: feedback.js.
+const feedback = require('./feedback').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, renderPage, clientIp: reports.clientIp, limiter: reports.limiter, notify: reports.notifyOwner,
+  isOwner: reports.isOwner, deviceName: reports.deviceName, PUBLIC_BASE, addAdminSection: reports.addAdminSection });
 // For inventory companies: the app in their own brand for a monthly fee (enquiries only).
 const clerkPaths = require('./clerks').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, renderPage, clientIp: reports.clientIp, limiter: reports.limiter, notify: reports.notifyOwner,
   isOwner: reports.isOwner, PUBLIC_BASE, addAdminSection: reports.addAdminSection }).paths;
@@ -437,8 +446,9 @@ const midtermPaths = require('./midterm').mount(app, { REPORTS_DIR: reports.REPO
 const comparePaths = require('./compare').mount(app, { renderPage, esc: escHtml, aiOn: () => !!anthropic }).paths;
 // Guides, room checklists (made from the app's own checklists), sitemap, robots.txt and IndexNow: seo.js.
 const seoMount = require('./seo').mount(app, { ROOT: __dirname, REPORTS_DIR: reports.REPORTS_DIR, renderPage, canonicalBase, PUBLIC_BASE, escHtml,
-  sitePaths: Object.values(SITE).map(pg => pg.path).concat(certPaths, landlordPaths, buyPaths, agentPaths, agentSeo.paths, clerkPaths, clerkSeo.paths, floorplanPaths, locationPaths, reportPaths, midtermPaths, costPaths, anthropic ? comparePaths : []), siteBodies: Object.values(SITE).map(pg => pg.body).concat(locMount.bodies),
-  faqBody: () => aiText(SITE.faq.body), aiOn: () => !!anthropic });
+  sitePaths: Object.values(SITE).map(pg => pg.path).concat(certPaths, landlordPaths, buyPaths, agentPaths, agentSeo.paths, selfLet.paths, clerkPaths, clerkSeo.paths, floorplanPaths, locationPaths, reportPaths, midtermPaths, costPaths, anthropic ? comparePaths : []), siteBodies: Object.values(SITE).map(pg => pg.body).concat(locMount.bodies),
+  faqBody: () => aiText(SITE.faq.body), aiOn: () => !!anthropic, llmsExtra: base => selfLet.llms(base) });
+feedback.attach(seoMount);   // /reviews joins the sitemap once a comment is approved
 // SEO autopilot: a weekly guide for letting agents and landlords with several properties, and titles tuned from Search Console.
 const seoAuto = require('./seoauto').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, seo: seoMount, notify: reports.notifyOwner, isOwner: reports.isOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE,
   ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extractJson, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
