@@ -124,7 +124,7 @@ function mount(app, ctx){
     <div class="row"><label><b>Properties you manage <span>roughly</span></b><input name="properties" maxlength="20" inputmode="numeric" value="${esc(f.properties || '')}"></label>
     <label><b>Reports a year <span>roughly</span></b><input name="volume" maxlength="20" inputmode="numeric" value="${esc(f.volume || '')}"></label></div>
     <label><b>Anything else? <span>optional</span></b><textarea name="message" maxlength="3000" style="min-height:100px">${esc(f.message || '')}</textarea></label>
-    <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
+    <input name="lea_hp_7" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
     <button class="btn primary">Send</button>
   </form>`}
 </div></section>
@@ -156,7 +156,7 @@ if(b)b.textContent='Pay £'+P[r.value].toLocaleString('en-GB')+' for '+r.value+'
   });
   app.post(['/agents', '/agents/'], express.urlencoded({ extended: false, limit: '16kb' }), (req, res) => {
     const b = req.body || {};
-    if (clip(b.website, 200)) return res.redirect(303, '/agents?sent=1#talk');   // the hidden field only robots fill in
+    if (clip(b.lea_hp_7, 200)) return res.redirect(303, '/agents?sent=1#talk');   // the hidden field only robots fill in
     const e = { name: clip(b.name, 80), company: clip(b.company, 100), email: clip(b.email, 120).toLowerCase(), phone: clip(b.phone, 30), properties: clip(b.properties, 20), volume: clip(b.volume, 20), message: clip(String(b.message || '').replace(/\r/g, ''), 3000) };
     const form = { tname: e.name, company: e.company, temail: e.email, phone: e.phone, properties: e.properties, volume: e.volume, message: e.message };
     if (!e.name || !EMAIL_RE.test(e.email)) return res.status(400).type('html').send(page(req, { form, notice: { text: 'Please give your name and a valid email address.' } }));

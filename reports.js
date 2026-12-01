@@ -359,7 +359,7 @@ const messageLimit = limiter(5, 60 * 60 * 1000);
 function readMessages(){ try { const d = JSON.parse(fs.readFileSync(MSG_FILE, 'utf8')); return { seenAt: d.seenAt || '', list: d.list || [] }; } catch (e) { return { seenAt: '', list: [] }; } }
 function writeMessages(d){ fs.writeFileSync(MSG_FILE + '.tmp', JSON.stringify(d, null, 1)); fs.renameSync(MSG_FILE + '.tmp', MSG_FILE); }
 function saveMessage(req, b){
-  if (clip(b.website, 200)) return { ok: true };   // the hidden field only robots fill in
+  if (clip(b.lea_hp_7, 200)) return { ok: true };   // the hidden field only robots fill in
   const m = { name: clip(b.name, 80), email: clip(b.email, 120), phone: clip(b.phone, 30), topic: clip(b.topic, 60), message: String(b.message == null ? '' : b.message).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 3000) };
   if (!m.name || !m.message) return { ok: false, error: 'Please fill in your name and a message.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) return { ok: false, error: 'Please enter a valid email address so we can reply.' };

@@ -4,7 +4,7 @@
 //                                                 "You may show my comment and first name on the website". The link
 //                                                 in each finished-report email (reports.js emailCopy) carries the
 //                                                 report's id, signed, so feedback can be tied to a real report.
-//   POST /feedback                                honeypot `website`, 5 per IP per hour; REPORTS_DIR/feedback.json
+//   POST /feedback                                honeypot `lea_hp_7`, 5 per IP per hour; REPORTS_DIR/feedback.json
 //                                                 (the last 1000), an ntfy alert. One entry per report (a second
 //                                                 answer from the same report link replaces the first).
 //   /admin → Enquiries → "⭐ Customer feedback" (#feedback): every entry with Approve (only with permission) / Hide /
@@ -74,7 +74,7 @@ function mount(app, ctx){
 <label><b>Your name <span>optional</span></b><input name="name" maxlength="40" autocomplete="given-name" value="${esc(f.name || '')}"></label>
 <label class="fb-consent"><input type="checkbox" name="consent" value="1"${f.consent ? ' checked' : ''}><span>You may show my comment and first name on the website</span></label>
 <input type="hidden" name="r" value="${esc(r)}"><input type="hidden" name="t" value="${esc(t)}">
-<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
+<input name="lea_hp_7" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
 <button class="btn primary">Send feedback</button></form>`}</div></section>`;
     return ctx.renderPage({ key: '', path: '/feedback', title: 'Your feedback · DIY Inventory', desc: 'Tell us how your DIY Inventory report went.', body,
       head: CSS + '<meta name="robots" content="noindex, nofollow">', jsonld: [] }, req, o.notice);
@@ -83,7 +83,7 @@ function mount(app, ctx){
   app.get(['/feedback', '/feedback/'], (req, res) => res.set('Cache-Control', 'no-store').type('html').send(formPage(req, { sent: !!req.query.sent })));
   app.post(['/feedback', '/feedback/'], express.urlencoded({ extended: false, limit: '16kb' }), (req, res) => {
     const b = req.body || {};
-    if (clip(b.website, 200)) return res.redirect(303, '/feedback?sent=1');   // the hidden field only robots fill in
+    if (clip(b.lea_hp_7, 200)) return res.redirect(303, '/feedback?sent=1');   // the hidden field only robots fill in
     const e = { rating: parseInt(b.rating, 10), comment: String(b.comment == null ? '' : b.comment).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1500),
       name: clip(b.name, 40), consent: b.consent === '1' || b.consent === 'on' };
     const r = clip(b.r, 80), t = clip(b.t, 40);

@@ -252,7 +252,7 @@ ${err ? `<p class="notice err" style="margin:0 0 10px">${esc(err)}</p>` : ''}
 <label>Phone<br><input name="phone" type="tel" required maxlength="30" autocomplete="tel" value="${esc(v.phone || '')}"></label>
 <label>You are<br><select name="role">${['Landlord', 'Letting agent', 'Buying to let', 'Tenant', 'Other'].map(r => `<option${v.role === r ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
 <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="ok" value="1" required style="width:auto;margin-top:4px"> <span>DIY Inventory may contact me about this property (rent valuation, certificates, inventories). See our <a href="/privacy">privacy notice</a>.</span></label>
-<input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+<input name="lea_hp_7" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
 <button class="btn primary">Send me the full report</button></form></div>`;
   }
 
@@ -284,7 +284,7 @@ ${err ? `<p class="notice err" style="margin:0 0 10px">${esc(err)}</p>` : ''}
   app.post('/property-report', express.urlencoded({ extended: false, limit: '16kb' }), async (req, res) => {
     const b = req.body || {}, pc = normPc(b.postcode), picked = String(b.address || '').trim().slice(0, 200);
     if (!pc) return res.redirect(303, '/property-report');
-    if (b.website) return res.redirect(303, '/property-report?postcode=' + encodeURIComponent(pc));   // a robot
+    if (b.lea_hp_7) return res.redirect(303, '/property-report?postcode=' + encodeURIComponent(pc));   // a robot
     const v = { name: String(b.name || '').trim().slice(0, 80), email: String(b.email || '').trim().slice(0, 120), phone: String(b.phone || '').trim().slice(0, 30), role: String(b.role || '').slice(0, 30) };
     const d = await gather(pc, picked);
     const err = !v.name ? 'Please enter your name.' : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email) ? 'Please enter a valid email address.' : (v.phone.replace(/\D/g, '').length < 10) ? 'Please enter a phone number we can call.' : !b.ok ? 'Please tick the box so we can send you the report and valuation.' : '';

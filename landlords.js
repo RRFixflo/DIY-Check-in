@@ -408,7 +408,7 @@ function mount(app, ctx){
   const inp = (label, name, value, o = {}) => `<label${o.cls ? ` class="${o.cls}"` : ''}>${o.opt ? `<b>${label} <span>(optional)</span></b>` : label}<input name="${name}" value="${esc(value == null ? '' : value)}" type="${o.type || 'text'}"${o.req ? ' required' : ''} maxlength="${o.max || 120}"${o.attrs || ''}>${o.hint ? `<small class="hint">${o.hint}</small>` : ''}</label>`;
   const sel = (label, name, opts, value, o = {}) => `<label>${o.opt ? `<b>${label} <span>(optional)</span></b>` : label}<select name="${name}">${opts.map(x => { const [v, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(v)}"${String(v) === String(value) ? ' selected' : ''}>${esc(t)}</option>`; }).join('')}</select></label>`;
   const area = (label, name, value, o = {}) => `<label><b>${label} <span>(optional)</span></b><textarea name="${name}" maxlength="${o.max || 2000}" rows="${o.rows || 3}"${o.save ? ` data-autosave="${o.save}"` : ''}>${esc(value || '')}</textarea></label>`;
-  const hp = '<label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>';
+  const hp = '<label class="hp" aria-hidden="true">Leave this empty<input name="lea_hp_7" tabindex="-1" autocomplete="off"></label>';
   const stHTML = s => `<span class="st ${s.cls}"><i></i>${esc(s.text)}</span>`;
   const postBtn = (action, label, cls, confirmText) => `<form method="post" action="${action}" class="inline"${confirmText ? ` onsubmit="return confirm('${esc(confirmText)}')"` : ''}><button class="${cls || 'linkbtn'}">${label}</button></form>`;
 
@@ -507,7 +507,7 @@ function mount(app, ctx){
     const b = req.body || {}, values = { name: line(b.name, 80), email: normEmail(b.email) };
     const fail = (error, status) => authPage(req, res, 'sign-up', { values, error, status: status || 400 });
     if (!sameOrigin(req)) return fail('Please create your account from this page.', 403);
-    if (line(b.website, 200)) return res.redirect(303, '/account/sign-in');   // robots
+    if (line(b.lea_hp_7, 200)) return res.redirect(303, '/account/sign-in');   // robots
     if (!values.name) return fail('Please enter your name.');
     if (!EMAIL_RE.test(values.email)) return fail('Please enter a valid email address.');
     const pw = String(b.password || '');

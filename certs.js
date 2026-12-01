@@ -211,7 +211,7 @@ ${area ? local(area) : ''}
     <label>Email<input name="email" type="email" required maxlength="120" autocomplete="email"></label>
     <label><b>Preferred dates <span>(optional)</span></b><input name="when" maxlength="120" placeholder="e.g. any weekday next week"></label>
     <label><b>Notes <span>(optional)</span></b><textarea name="notes" maxlength="1500" placeholder="Tenant’s name and phone, parking, boiler location…"></textarea></label>
-    <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <label class="hp" aria-hidden="true">Leave this empty<input name="lea_hp_7" tabindex="-1" autocomplete="off"></label>
     <input type="hidden" name="src_land"><input type="hidden" name="src_ref"><input type="hidden" name="src_prev">
     <div class="cert-total" aria-live="polite"><span>Total</span><strong id="certTotal">£0</strong><small id="certVat">Choose what you need</small></div>
     <button class="btn primary">Request booking</button>
@@ -285,7 +285,7 @@ ${boroughIndex()}`;
     if (req.params.slug && !a) return next();
     const self = a ? '/certificates/' + a.slug : '/certificates';
     const b = req.body || {};
-    if (clip(b.website, 200)) return res.redirect(303, self + '?booked=1#book');   // robots
+    if (clip(b.lea_hp_7, 200)) return res.redirect(303, self + '?booked=1#book');   // robots
     const r = await book(b, clientIp(req), req, '', require('./origin').of(req, b));
     if (r.error) return res.status(r.code || 400).type('html').send(page(req, { text: r.error }, a));
     res.redirect(303, self + '?booked=1#book');

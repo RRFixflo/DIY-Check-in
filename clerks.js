@@ -100,7 +100,7 @@ function mount(app, ctx){
     <div class="row"><label><b>Clerks <span>roughly</span></b><input name="clerks" maxlength="20" inputmode="numeric" value="${esc(f.clerks || '')}"></label>
     <label><b>Reports a month <span>roughly</span></b><input name="volume" maxlength="20" inputmode="numeric" value="${esc(f.volume || '')}"></label></div>
     <label><b>Anything else? <span>optional</span></b><textarea name="message" maxlength="3000" style="min-height:100px" placeholder="What you use now, what you’d like in your brand…">${esc(f.message || '')}</textarea></label>
-    <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
+    <input name="lea_hp_7" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-5000px">
     <button class="btn primary">Send</button>
   </form>`}
 </div></section>
@@ -125,7 +125,7 @@ ${FAQS.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></d
   app.get(['/white-label-inventory-software', '/inventory-software-for-clerks', '/inventory-clerks-software'], (req, res) => res.redirect(301, PATH));
   app.post([PATH, PATH + '/'], express.urlencoded({ extended: false, limit: '16kb' }), (req, res) => {
     const b = req.body || {};
-    if (clip(b.website, 200)) return res.redirect(303, PATH + '?sent=1#talk');
+    if (clip(b.lea_hp_7, 200)) return res.redirect(303, PATH + '?sent=1#talk');
     const e = { name: clip(b.name, 80), company: clip(b.company, 100), email: clip(b.email, 120).toLowerCase(), phone: clip(b.phone, 30), clerks: clip(b.clerks, 20), volume: clip(b.volume, 20), message: clip(String(b.message || '').replace(/\r/g, ''), 3000) };
     if (!e.name || !e.company || !EMAIL_RE.test(e.email)) return res.status(400).type('html').send(page(req, { form: e, notice: { text: 'Please give your name, your company and a valid email address.' } }));
     if (!allowed(ctx.clientIp(req))) return res.status(429).type('html').send(page(req, { form: e, notice: { text: 'Too many messages from here. Please try again later, or email us.' } }));
