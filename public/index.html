@@ -669,6 +669,8 @@
   .pay-first a { margin-left: auto; white-space: nowrap; text-decoration: none; }
   .type-chip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   .type-opts { display: grid; gap: 8px; margin: 10px 0 12px; }
+  .move-btn { position: absolute; right: 4px; bottom: 4px; border: 0; border-radius: 999px; padding: 3px 8px; font: 600 11px/1.3 inherit; background: rgba(15,23,42,.78); color: #fff; cursor: pointer; }
+  .move-prev { display: flex; gap: 12px; align-items: center; } .move-prev img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; } .move-prev span { font-size: 14px; }
   .type-opt { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line, #e3e5ec); border-radius: 12px; cursor: pointer; font-weight: 600; background: var(--panel); color: var(--ink); }
   .type-opt input { width: 18px; height: 18px; margin: 0; flex: none; }
   .type-opt.on { border-color: var(--accent); background: var(--accent-soft); }
@@ -763,6 +765,12 @@
     <div class="example-head"><strong id="exampleTitle"></strong><button type="button" class="btn-ghost" onclick="closeExample(event)" aria-label="Close">✕</button></div>
     <div id="exampleArt"></div>
     <p id="exampleTip"></p>
+  </div>
+</div>
+<div id="moveBox" class="example-box hidden" onclick="if (event.target === this) closeMovePhoto()" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+  <div class="example-card">
+    <div class="example-head"><strong id="moveTitle">Move this photo</strong><button type="button" class="btn-ghost" onclick="closeMovePhoto()" aria-label="Close">✕</button></div>
+    <div id="moveBody"></div>
   </div>
 </div>
 <div id="typeBox" class="example-box hidden" onclick="if (event.target === this) closeTypeChange()" role="dialog" aria-modal="true" aria-labelledby="typeTitle">
@@ -1588,10 +1596,15 @@ async function assessItemPhoto(roomId, itemId, photoId){
   const ei = earlierItem(state, room, item), ek = earlierFor(state) && earlierFor(state).key;
   const cmp = ek && ei && !ei.notApplicable && (ei.photos || []).length && item.photos[0] && item.photos[0].id === photo.id ? { key: ek, n: ei.photos[0], condition: ei.condition || '' } : null;
   if (cmp) item.aiChange = { status: 'checking', photoId: photo.id };
-  photo.aiCheck = Object.assign({}, photo.aiCheck, { status:'checking' });
+  photo.aiCheck = Object.assign({}, photo.aiCheck, { status:'checking', startedAt: Date.now() });
   render();
+  // Never wait for ever: a check that hangs (bad signal, a server hiccup) gives up after a minute and the condition is
+  // picked by hand. A check left "checking" by a closed page counts as stale too (aiStale()), so the room can't get stuck.
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const giveUp = ctl ? setTimeout(() => ctl.abort(), AI_TIMEOUT_MS) : 0;
   try{
     const res = await fetch('/api/assess', {
+      signal: ctl ? ctl.signal : undefined,
       method:'POST',
       headers:{ 'Content-Type':'application/json' },
       body: JSON.stringify(Object.assign({ label: item.label, room: room.name, image: photo.dataUrl }, cmp ? { earlier: cmp } : {}))
@@ -1621,9 +1634,21 @@ async function assessItemPhoto(roomId, itemId, photoId){
     }
     if (cmp && item.aiChange && item.aiChange.status === 'checking' && (res.status === 402 || !res.ok || data.error)) item.aiChange = null;
   }catch(err){
-    photo.aiCheck = Object.assign({}, photo.aiCheck, { status:'error', note:'could not reach the server' });
+    photo.aiCheck = Object.assign({}, photo.aiCheck, { status:'error', note: err && err.name === 'AbortError' ? 'took too long' : 'could not reach the server' });
     if (cmp) item.aiChange = null;
   }
+  clearTimeout(giveUp);
+  persist(); render();
+}
+const AI_TIMEOUT_MS = 60000;
+// A photo is only "being assessed" while a check is really running: one saved as checking by a page that was closed,
+// reloaded or restored from the backup (no startedAt, or older than the timeout) is treated as finished, so the
+// condition can be chosen by hand. Seen 2 Dec 2026: two bathroom items stuck on "Assessing the photo…" blocked Finish.
+function aiPending(p){ return !!(p && p.aiCheck && p.aiCheck.status === 'checking' && p.aiCheck.startedAt && Date.now() - p.aiCheck.startedAt < AI_TIMEOUT_MS + 5000); }
+function stopAssessing(roomId, itemId){
+  const room = state.rooms.find(r => r.id === roomId); if (!room) return;
+  const item = room.items.find(i => i.id === itemId); if (!item) return;
+  item.photos.forEach(p => { if (p.aiCheck && p.aiCheck.status === 'checking') p.aiCheck = Object.assign({}, p.aiCheck, { status: 'error', note: 'chosen by hand' }); });
   persist(); render();
 }
 
@@ -1987,6 +2012,44 @@ function deleteItemPhoto(roomId, itemId, photoId){
   item.photos = item.photos.filter(p => p.id !== photoId);
   applyAiCondition(item);
   persist(); render();
+}
+// Moving a photo to the item it really shows (a customer, 2 Dec 2026: "the living room flooring photo is under Door"):
+// the photo keeps its burned-in date and time (the stamp names no item), leaves the old item and joins the chosen one,
+// in any room or the room's general views. Conditions the AI took from that photo are worked out again on both sides.
+let movePick = null;
+function openMovePhoto(roomId, itemId, photoId){
+  movePick = { roomId, itemId, photoId };
+  const opts = state.rooms.map(r => `<optgroup label="${escapeHtml(r.name)}">${activeItems(r).map(i => `<option value="${r.id}|${i.id}"${r.id === roomId && i.id === itemId ? ' disabled' : ''}>${escapeHtml(i.label)}${i.photos.length ? '' : ' · needs a photo'}${r.id === roomId && i.id === itemId ? ' (here now)' : ''}</option>`).join('')}<option value="${r.id}|_extra">General views of the ${escapeHtml(r.name)}</option></optgroup>`).join('');
+  const room = state.rooms.find(r => r.id === roomId), item = room && room.items.find(i => i.id === itemId), p = item && item.photos.find(x => x.id === photoId);
+  if (!p) return;
+  document.getElementById('moveBody').innerHTML = `<div class="move-prev"><img src="${p.dataUrl}" alt=""><span>Now under <b>${escapeHtml(room.name)} · ${escapeHtml(item.label)}</b></span></div>
+    <label for="moveTo" style="display:block;font-size:14px;font-weight:600;margin:12px 0 6px">Move it to</label>
+    <select class="select" id="moveTo"><option value="">Choose the item it shows…</option>${opts}</select>
+    <p class="type-note">The photo keeps its date and time. Only where it’s filed changes.</p>
+    <div class="btn-row"><button type="button" class="btn btn-primary" onclick="applyMovePhoto()">Move the photo</button><button type="button" class="btn" onclick="closeMovePhoto()">Cancel</button></div>`;
+  document.getElementById('moveBox').classList.remove('hidden');
+}
+function closeMovePhoto(){ document.getElementById('moveBox').classList.add('hidden'); movePick = null; }
+function applyMovePhoto(){
+  const v = (document.getElementById('moveTo') || {}).value || '';
+  if (!movePick || !v) { notice('Choose the item the photo shows.'); return; }
+  const [toRoomId, toItemId] = v.split('|');
+  const from = state.rooms.find(r => r.id === movePick.roomId), fromItem = from && from.items.find(i => i.id === movePick.itemId);
+  const to = state.rooms.find(r => r.id === toRoomId), toItem = to && toItemId !== '_extra' ? to.items.find(i => i.id === toItemId) : null;
+  if (!fromItem || !to || (toItemId !== '_extra' && !toItem)) { closeMovePhoto(); return; }
+  const k = fromItem.photos.findIndex(p => p.id === movePick.photoId); if (k < 0) { closeMovePhoto(); return; }
+  if (to !== from && roomPhotoSpace(to, toItem) <= 0) { notice(roomFullMessage(to, toItem)); return; }
+  const [photo] = fromItem.photos.splice(k, 1);
+  const hadAi = photo.aiCheck && photo.aiCheck.condition;
+  // What the AI said about it described the old item: drop that, keep the photo-quality note.
+  photo.aiCheck = photo.aiCheck && photo.aiCheck.status === 'warn' && !photo.aiCheck.condition ? photo.aiCheck : { status: 'ok', note: '' };
+  if (hadAi && fromItem.aiObservation) { fromItem.condition = ''; fromItem.aiObservation = ''; applyAiCondition(fromItem); }
+  if (fromItem.aiChange && fromItem.aiChange.photoId === photo.id) fromItem.aiChange = null;
+  if (toItem) toItem.photos.push(photo); else to.extraPhotos.push(photo);
+  closeMovePhoto();
+  persist(); render();
+  notice('Moved to ' + to.name + ' · ' + (toItem ? toItem.label : 'General views') + '.');
+  if (toItem && aiEnabled !== false && !toItem.condition) assessItemPhoto(to.id, toItem.id, photo.id);
 }
 function deleteExtraPhoto(roomId, photoId){
   const room = state.rooms.find(r => r.id === roomId); if (!room) return;
@@ -4938,7 +5001,7 @@ function renderSetup(){
 function aiBadgeHTML(photo){
   if (!photo.aiCheck) return '';
   const st = photo.aiCheck.status;
-  if (st === 'unavailable') return '';
+  if (st === 'unavailable' || (st === 'checking' && !aiPending(photo))) return '';
   const label = st === 'checking' ? '…' : st === 'ok' ? '✓' : st === 'warn' ? '!' : '?';
   return `<span class="ai-badge ${st}" title="${escapeHtml(photo.aiCheck.note || '')}">${label}</span>`;
 }
@@ -4971,6 +5034,7 @@ function itemCardHTML(room, item){
               <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.dataUrl}')" alt="${escapeHtml(item.label)}">
               ${aiBadgeHTML(p)}
               <button type="button" class="del-btn" onclick="deleteItemPhoto('${room.id}','${item.id}','${p.id}')" aria-label="Delete photo">×</button>
+              <button type="button" class="move-btn" onclick="openMovePhoto('${room.id}','${item.id}','${p.id}')" aria-label="Move this photo to another item" title="Wrong item? Move it">⇄ Move</button>
             </div>
           `).join('')}
         </div>
@@ -4979,14 +5043,14 @@ function itemCardHTML(room, item){
         ${(() => {
           // With automatic assessment off the tenant sets every condition, so the choice is shown from the start.
           if (!item.photos.length && aiEnabled !== false) return '';
-          const assessing = item.photos.some(p => p.aiCheck && p.aiCheck.status === 'checking');
+          const assessing = item.photos.some(aiPending);
           if (aiEnabled !== false){
             if (item.condition && item.aiObservation) return `<div class="ai-verdict ${item.condition}">
                 <span class="verdict-badge">${escapeHtml(conditionLabel(item.condition))}</span>
                 <span class="verdict-text">${escapeHtml(item.aiObservation)}</span>
                 <button type="button" class="btn-ghost verdict-redo" onclick="overrideCondition('${room.id}','${item.id}')">Change</button>
               </div>`;
-            if (assessing) return `<div class="ai-verdict pending"><span class="verdict-text">Assessing the photo…</span></div>`;
+            if (assessing) return `<div class="ai-verdict pending"><span class="verdict-text">Assessing the photo…</span><button type="button" class="btn-ghost verdict-redo" onclick="stopAssessing('${room.id}','${item.id}')">Choose it myself</button></div>`;
           }
           return `<div class="cond-row">
             <select class="select cond-select ${item.condition ? '' : 'unset'}" onchange="updateItemCondition('${room.id}','${item.id}', this.value)">
