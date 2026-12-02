@@ -254,8 +254,15 @@ async function deliverCopies(r, token){
   }
   try { fs.writeFileSync(path.join(REPORTS_DIR, r.id + '.json'), JSON.stringify(r, null, 2)); } catch (e) {}
 }
+// The PDF to attach to an email: the signed copy once there is one, else the report; a lighter copy (email-pdf.js)
+// when it is over what an email can carry, so the PDF itself goes with the email, not only a link. null: too big even so.
+async function pdfForEmail(r){
+  const signed = path.join(REPORTS_DIR, r.id + '.signed.pdf'), file = fs.existsSync(signed) ? signed : path.join(REPORTS_DIR, r.id + '.pdf');
+  try { return await require('./email-pdf').emailable(file, file.replace(/\.pdf$/, '.email.pdf'), MAX_ATTACH); }
+  catch (e) { console.error('email copy of the PDF failed (' + r.id + '):', e.message); try { const b = fs.readFileSync(file); return b.length <= MAX_ATTACH ? b : null; } catch (e2) { return null; } }
+}
 async function emailCopy(r, to, kind, account){
-  const attach = r.size <= MAX_ATTACH;
+  const pdf = await pdfForEmail(r), attach = !!pdf;
   const type = r.inspectionType || 'Check-in', when = r.finalizedAt ? new Date(r.finalizedAt).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' }) : '';
   const link = PUBLIC_URL && r.photoKey ? PUBLIC_URL + '/report/' + r.photoKey : '';   // view and download online
   const sign = PUBLIC_URL && r.photoKey ? PUBLIC_URL + '/sign/' + r.photoKey : '';
@@ -290,7 +297,7 @@ async function emailCopy(r, to, kind, account){
       method: 'POST', signal: AbortSignal.timeout(60000),
       headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: REPORT_FROM_EMAIL, to: [to], subject: (kind === 'agent' ? type + ' report: ' : kind === 'buyer' ? type + ' report finished: ' : 'Your ' + type.toLowerCase() + ' report: ') + (r.address || 'property'), text,
-        attachments: attach ? [{ filename: r.fileName || (r.id + '.pdf'), content: fs.readFileSync(path.join(REPORTS_DIR, r.id + '.pdf')).toString('base64') }] : undefined })
+        attachments: attach ? [{ filename: r.fileName || (r.id + '.pdf'), content: pdf.toString('base64') }] : undefined })
     });
     if (!res.ok) { console.error('report copy email failed (' + kind + '): HTTP ' + res.status, (await res.text().catch(() => '')).slice(0, 300)); return false; }
     console.log('report copy emailed (' + kind + '): ' + r.id);
@@ -1985,13 +1992,15 @@ async function uploadPdfs(input){
     if (!r.photoKey) { r.photoKey = crypto.randomBytes(16).toString('hex'); keyToId.set(r.photoKey, id); fs.writeFileSync(path.join(REPORTS_DIR, id + '.json'), JSON.stringify(r, null, 2)); }
     const link = (PUBLIC_URL || (req.protocol + '://' + req.get('host'))) + '/report/' + r.photoKey;
     const type = r.inspectionType || 'Inventory';
-    const text = [name ? 'Dear ' + name + ',' : 'Hello,', '', note || ('Please find the ' + type.toLowerCase() + ' report for ' + (r.address || 'the property') + ' below.'), '',
-      'View and download the report: ' + link, '', 'Property: ' + (r.address || '—'), r.ref ? 'Reference: ' + r.ref : '', r.rooms ? 'Contents: ' + r.rooms + ' rooms, ' + r.photos + ' photos' : '', '',
+    const pdf = await pdfForEmail(r);
+    const text = [name ? 'Dear ' + name + ',' : 'Hello,', '', note || ('Please find the ' + type.toLowerCase() + ' report for ' + (r.address || 'the property') + (pdf ? ' attached.' : ' below.')), '',
+      pdf ? 'The report is attached as a PDF. You can also view and download it online: ' + link : 'View and download the report: ' + link, '', 'Property: ' + (r.address || '—'), r.ref ? 'Reference: ' + r.ref : '', r.rooms ? 'Contents: ' + r.rooms + ' rooms, ' + r.photos + ' photos' : '', '',
       'Every photograph in the report is date and time stamped; tap one to see it full size.'].filter(l => l !== null).join('\n').replace(/\n{3,}/g, '\n\n').trim();
     try {
-      const resp = await fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(20000),
+      const resp = await fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(90000),
         headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.assign({ from: REPORT_FROM_EMAIL, to: [to], subject: type + ' report: ' + (r.address || 'your property'), text }, REPORT_TO_EMAIL ? { reply_to: REPORT_TO_EMAIL } : {})) });
+        body: JSON.stringify(Object.assign({ from: REPORT_FROM_EMAIL, to: [to], subject: type + ' report: ' + (r.address || 'your property'), text },
+          pdf ? { attachments: [{ filename: r.fileName || (r.id + '.pdf'), content: pdf.toString('base64') }] } : {}, REPORT_TO_EMAIL ? { reply_to: REPORT_TO_EMAIL } : {})) });
       if (!resp.ok) { const t = (await resp.text().catch(() => '')).slice(0, 300); console.error('report link email failed: HTTP ' + resp.status, t); let m = ''; try { m = JSON.parse(t).message; } catch (e) {} return res.status(502).json({ error: 'The email didn’t go: ' + (m || 'HTTP ' + resp.status) }); }
     } catch (e) { return res.status(502).json({ error: 'The email didn’t go: ' + e.message }); }
     const now = readMeta(id) || r; now.linkEmails = (now.linkEmails || []).concat([{ to, name, at: new Date().toISOString() }]).slice(-50);
@@ -2103,7 +2112,7 @@ h1{font-size:26px;margin:0 0 4px}.lead{color:#5B677C;margin:0 0 18px}.card{backg
     const id = String(req.params.id);
     if (!sameOrigin(req)) return res.status(403).type('text/plain').send('Delete from the reports page.');
     if (!ID_RE.test(id) || !readMeta(id)) return res.status(404).type('text/plain').send('Report not found.');
-    for (const ext of ['.pdf', '.json', '.signed.pdf']) { try { fs.unlinkSync(path.join(REPORTS_DIR, id + ext)); } catch (e) {} }
+    for (const ext of ['.pdf', '.json', '.signed.pdf', '.email.pdf', '.signed.email.pdf']) { try { fs.unlinkSync(path.join(REPORTS_DIR, id + ext)); } catch (e) {} }
     try { fs.rmSync(photoDir(id), { recursive: true, force: true }); } catch (e) {}
     console.log('report deleted: ' + id);
     res.redirect(303, '/admin');
