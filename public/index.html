@@ -670,6 +670,14 @@
   .type-chip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   .type-opts { display: grid; gap: 8px; margin: 10px 0 12px; }
   .move-btn { position: absolute; right: 4px; bottom: 4px; border: 0; border-radius: 999px; padding: 3px 8px; font: 600 11px/1.3 inherit; background: rgba(15,23,42,.78); color: #fff; cursor: pointer; }
+  .mv-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line, #e3e5ec); border-radius: 12px; padding: 8px 10px; }
+  .mv-room h4 { margin: 8px 0 2px; font-size: 14px; } .mv-g { margin: 6px 0 8px; } .mv-g > span { display: block; font-size: 12px; font-weight: 600; color: var(--ink-soft, #64748b); margin-bottom: 4px; }
+  .mv-ph { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mv-t { position: relative; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; cursor: pointer; background: none; box-shadow: 0 0 0 1px var(--line, #e3e5ec); }
+  .mv-t img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .75; }
+  .mv-t.on { box-shadow: 0 0 0 3px var(--accent, #2a5bd7); } .mv-t.on img { opacity: 1; }
+  .mv-t.on::after { content: '✓'; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent, #2a5bd7); color: #fff; font: 700 12px/20px sans-serif; text-align: center; }
+  .mv-all { margin-top: 8px; font-size: 14px; }
   .move-prev { display: flex; gap: 12px; align-items: center; } .move-prev img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; flex: none; } .move-prev span { font-size: 14px; }
   .type-opt { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1.5px solid var(--line, #e3e5ec); border-radius: 12px; cursor: pointer; font-weight: 600; background: var(--panel); color: var(--ink); }
   .type-opt input { width: 18px; height: 18px; margin: 0; flex: none; }
@@ -2016,40 +2024,67 @@ function deleteItemPhoto(roomId, itemId, photoId){
 // Moving a photo to the item it really shows (a customer, 2 Dec 2026: "the living room flooring photo is under Door"):
 // the photo keeps its burned-in date and time (the stamp names no item), leaves the old item and joins the chosen one,
 // in any room or the room's general views. Conditions the AI took from that photo are worked out again on both sides.
+// Several at once (the owner: "I should be able to move multiple photos at the same time"): the dialog shows every
+// photo in the room (each item's, then the general views), the one tapped already ticked; tick any others, or show
+// every room's, pick where they go, and they all move together.
 let movePick = null;
+const movePhotosOf = (r, itemId) => itemId === '_extra' ? (r.extraPhotos || []) : ((r.items.find(i => i.id === itemId) || {}).photos || []);
 function openMovePhoto(roomId, itemId, photoId){
-  movePick = { roomId, itemId, photoId };
-  const opts = state.rooms.map(r => `<optgroup label="${escapeHtml(r.name)}">${activeItems(r).map(i => `<option value="${r.id}|${i.id}"${r.id === roomId && i.id === itemId ? ' disabled' : ''}>${escapeHtml(i.label)}${i.photos.length ? '' : ' · needs a photo'}${r.id === roomId && i.id === itemId ? ' (here now)' : ''}</option>`).join('')}<option value="${r.id}|_extra">General views of the ${escapeHtml(r.name)}</option></optgroup>`).join('');
-  const room = state.rooms.find(r => r.id === roomId), item = room && room.items.find(i => i.id === itemId), p = item && item.photos.find(x => x.id === photoId);
-  if (!p) return;
-  document.getElementById('moveBody').innerHTML = `<div class="move-prev"><img src="${p.dataUrl}" alt=""><span>Now under <b>${escapeHtml(room.name)} · ${escapeHtml(item.label)}</b></span></div>
-    <label for="moveTo" style="display:block;font-size:14px;font-weight:600;margin:12px 0 6px">Move it to</label>
-    <select class="select" id="moveTo"><option value="">Choose the item it shows…</option>${opts}</select>
-    <p class="type-note">The photo keeps its date and time. Only where it’s filed changes.</p>
-    <div class="btn-row"><button type="button" class="btn btn-primary" onclick="applyMovePhoto()">Move the photo</button><button type="button" class="btn" onclick="closeMovePhoto()">Cancel</button></div>`;
+  movePick = { roomId, all: false, sel: new Set([roomId + '|' + itemId + '|' + photoId]) };
+  drawMovePhoto();
   document.getElementById('moveBox').classList.remove('hidden');
+}
+function moveToggle(el){ const k = el.getAttribute('data-k'); if (movePick.sel.has(k)) movePick.sel.delete(k); else movePick.sel.add(k); el.classList.toggle('on', movePick.sel.has(k)); moveCount(); }
+function moveCount(){ const n = movePick.sel.size, b = document.getElementById('moveGo'); if (b) b.textContent = n === 1 ? 'Move the photo' : 'Move ' + n + ' photos'; const c = document.getElementById('moveN'); if (c) c.textContent = n ? n + ' selected' : 'None selected'; }
+function moveShowAll(){ const v = (document.getElementById('moveTo') || {}).value || ''; movePick.all = true; drawMovePhoto(v); }
+function drawMovePhoto(keepTo){
+  const rooms = movePick.all ? state.rooms : state.rooms.filter(r => r.id === movePick.roomId);
+  const groups = rooms.map(r => {
+    const parts = activeItems(r).filter(i => i.photos.length).map(i => ({ id: i.id, label: i.label, photos: i.photos }))
+      .concat((r.extraPhotos || []).length ? [{ id: '_extra', label: 'General views', photos: r.extraPhotos }] : []);
+    return `<div class="mv-room">${movePick.all ? `<h4>${escapeHtml(r.name)}</h4>` : ''}${parts.map(g => `<div class="mv-g"><span>${escapeHtml(g.label)}</span><div class="mv-ph">${g.photos.map(ph => { const k = r.id + '|' + g.id + '|' + ph.id; return `<button type="button" class="mv-t${movePick.sel.has(k) ? ' on' : ''}" data-k="${k}" onclick="moveToggle(this)" aria-label="Select this photo"><img src="${ph.dataUrl}" alt=""></button>`; }).join('')}</div></div>`).join('')}</div>`;
+  }).join('');
+  const opts = state.rooms.map(r => `<optgroup label="${escapeHtml(r.name)}">${activeItems(r).map(i => `<option value="${r.id}|${i.id}"${keepTo === r.id + '|' + i.id ? ' selected' : ''}>${escapeHtml(i.label)}${i.photos.length ? '' : ' · needs a photo'}</option>`).join('')}<option value="${r.id}|_extra"${keepTo === r.id + '|_extra' ? ' selected' : ''}>General views of the ${escapeHtml(r.name)}</option></optgroup>`).join('');
+  document.getElementById('moveBody').innerHTML = `<p class="type-note" style="margin-top:0">Tap the photos to move. <b id="moveN"></b></p>
+    <div class="mv-list">${groups}</div>
+    ${movePick.all ? '' : `<button type="button" class="btn-ghost mv-all" onclick="moveShowAll()">Show photos from every room</button>`}
+    <label for="moveTo" style="display:block;font-size:14px;font-weight:600;margin:12px 0 6px">Move them to</label>
+    <select class="select" id="moveTo"><option value="">Choose the item they show…</option>${opts}</select>
+    <p class="type-note">Each photo keeps its date and time. Only where it’s filed changes.</p>
+    <div class="btn-row"><button type="button" class="btn btn-primary" id="moveGo" onclick="applyMovePhoto()">Move the photo</button><button type="button" class="btn" onclick="closeMovePhoto()">Cancel</button></div>`;
+  moveCount();
 }
 function closeMovePhoto(){ document.getElementById('moveBox').classList.add('hidden'); movePick = null; }
 function applyMovePhoto(){
   const v = (document.getElementById('moveTo') || {}).value || '';
-  if (!movePick || !v) { notice('Choose the item the photo shows.'); return; }
+  if (!movePick || !movePick.sel.size) { notice('Tap the photos you want to move.'); return; }
+  if (!v) { notice('Choose the item the photos show.'); return; }
   const [toRoomId, toItemId] = v.split('|');
-  const from = state.rooms.find(r => r.id === movePick.roomId), fromItem = from && from.items.find(i => i.id === movePick.itemId);
   const to = state.rooms.find(r => r.id === toRoomId), toItem = to && toItemId !== '_extra' ? to.items.find(i => i.id === toItemId) : null;
-  if (!fromItem || !to || (toItemId !== '_extra' && !toItem)) { closeMovePhoto(); return; }
-  const k = fromItem.photos.findIndex(p => p.id === movePick.photoId); if (k < 0) { closeMovePhoto(); return; }
-  if (to !== from && roomPhotoSpace(to, toItem) <= 0) { notice(roomFullMessage(to, toItem)); return; }
-  const [photo] = fromItem.photos.splice(k, 1);
-  const hadAi = photo.aiCheck && photo.aiCheck.condition;
-  // What the AI said about it described the old item: drop that, keep the photo-quality note.
-  photo.aiCheck = photo.aiCheck && photo.aiCheck.status === 'warn' && !photo.aiCheck.condition ? photo.aiCheck : { status: 'ok', note: '' };
-  if (hadAi && fromItem.aiObservation) { fromItem.condition = ''; fromItem.aiObservation = ''; applyAiCondition(fromItem); }
-  if (fromItem.aiChange && fromItem.aiChange.photoId === photo.id) fromItem.aiChange = null;
-  if (toItem) toItem.photos.push(photo); else to.extraPhotos.push(photo);
+  if (!to || (toItemId !== '_extra' && !toItem)) { closeMovePhoto(); return; }
+  let moved = 0, full = false; const toAssess = [];
+  for (const k of movePick.sel) {
+    const [rId, iId, pId] = k.split('|');
+    if (rId === toRoomId && iId === toItemId) continue;           // already there
+    const from = state.rooms.find(r => r.id === rId); if (!from) continue;
+    const list = movePhotosOf(from, iId), at = list.findIndex(p => p.id === pId); if (at < 0) continue;
+    if (from !== to && roomPhotoSpace(to, toItem) <= 0) { full = true; break; }
+    const [photo] = list.splice(at, 1);
+    const fromItem = iId === '_extra' ? null : from.items.find(i => i.id === iId);
+    const hadAi = photo.aiCheck && photo.aiCheck.condition;
+    // What the AI said about it described the old item: drop that, keep the photo-quality note.
+    photo.aiCheck = photo.aiCheck && photo.aiCheck.status === 'warn' && !photo.aiCheck.condition ? photo.aiCheck : { status: 'ok', note: '' };
+    if (fromItem) {
+      if (hadAi && fromItem.aiObservation) { fromItem.condition = ''; fromItem.aiObservation = ''; applyAiCondition(fromItem); }
+      if (fromItem.aiChange && fromItem.aiChange.photoId === photo.id) fromItem.aiChange = null;
+    }
+    if (toItem) toItem.photos.push(photo); else to.extraPhotos.push(photo);
+    moved++; if (toItem && toAssess.length < 1) toAssess.push(photo.id);
+  }
   closeMovePhoto();
   persist(); render();
-  notice('Moved to ' + to.name + ' · ' + (toItem ? toItem.label : 'General views') + '.');
-  if (toItem && aiEnabled !== false && !toItem.condition) assessItemPhoto(to.id, toItem.id, photo.id);
+  notice((moved ? (moved === 1 ? 'Moved 1 photo' : 'Moved ' + moved + ' photos') + ' to ' + to.name + ' · ' + (toItem ? toItem.label : 'General views') + '.' : 'Nothing to move.') + (full ? ' ' + roomFullMessage(to, toItem) : ''));
+  if (toItem && toAssess.length && aiEnabled !== false && !toItem.condition) assessItemPhoto(to.id, toItem.id, toAssess[0]);
 }
 function deleteExtraPhoto(roomId, photoId){
   const room = state.rooms.find(r => r.id === roomId); if (!room) return;
@@ -5159,6 +5194,7 @@ function renderCapture(){
               <div class="item-thumb">
                 <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.dataUrl}')" alt="Additional photo">
                 <button type="button" class="del-btn" onclick="deleteExtraPhoto('${room.id}','${p.id}')" aria-label="Delete photo">×</button>
+                <button type="button" class="move-btn" onclick="openMovePhoto('${room.id}','_extra','${p.id}')" aria-label="Move this photo to an item" title="Belongs to an item? Move it">⇄ Move</button>
               </div>
             `).join('')}
           </div>
