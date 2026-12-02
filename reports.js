@@ -1088,7 +1088,7 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
     try {
       const since = Date.now() - 14 * 864e5;
       for (const r of listReports()) {
-        if (!r.photos || notPaid(r) || (r.photoFillAt && (r.photoFillV === 3 || !/no backup|no photo key/.test(r.photoFill || ''))) || r.source === 'uploaded') {
+        if (!r.photos || (r.photoFillAt && (r.photoFillV === 3 || !/no backup|no photo key/.test(r.photoFill || ''))) || r.source === 'uploaded') {
           if (Date.now() - Date.parse(r.receivedAt || 0) < 3 * 864e5 && !fillSeen.has(r.id)) { fillSeen.add(r.id); console.log('photo fill: skipped ' + r.id + ' (photos ' + r.photos + ', unpaid ' + notPaid(r) + ', done ' + (r.photoFill || '—') + ', source ' + r.source + ')'); }
           continue;
         }
@@ -1354,7 +1354,9 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
       return { id: 'example', n, file: path.join(EXAMPLE_DIR, n + '.jpg'), info: idx[n] || {}, meta: { address: idx.address } };
     }
     const id = findByKey(key);
-    if (!id || notPaid(readMeta(id))) return null;
+    // Not paid yet: hidden from everyone with the link, but never from the owner signed in to /admin (the owner: "although
+    // it's not paid, I should be able to go through each photo").
+    if (!id || (notPaid(readMeta(id)) && !signedIn(req))) return null;
     const file = path.join(photoDir(id), n + '.jpg');
     let info = {};
     try { info = JSON.parse(fs.readFileSync(path.join(photoDir(id), 'index.json'), 'utf8'))[n] || {}; } catch (e) {}
