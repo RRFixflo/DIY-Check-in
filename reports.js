@@ -757,10 +757,39 @@ var se=_g('signemail');if(se)se.onclick=function(){location.href='mailto:?subjec
   function findByKey(key){
     const hit = keyToId.get(key);
     if (hit && readMeta(hit)) return hit;
-    const r = listReports().find(x => x.photoKey === key);
+    const r = listReports().find(x => x.photoKey === key) || listReports().find(x => (x.photoKeys || []).includes(key));
     if (r) keyToId.set(key, r.id);
     return r ? r.id : null;
   }
+  // Every photo key a report's PDFs link to (the owner, 2 Dec 2026: a landlord's signed check-ins, paid and sent, opened
+  // every photo as "Photo not found"). Before 30 Nov the phone only chose its photo key when it finished; when its last
+  // backup hadn't landed, the server made the report from the backup with a new key, and the phone's PDF (later stored,
+  // signed and emailed) still linked to the old one. The links in each stored PDF are read here and any other key is
+  // kept as another name for the same report (r.photoKeys), so those links open its photos. Rescanned when a PDF changes.
+  const pdfLinkKeys = file => { try { return [...new Set([...fs.readFileSync(file).toString('latin1').matchAll(/\/p\/([a-f0-9]{32})\//g)].map(m => m[1]))]; } catch (e) { return []; } };
+  let aliasBusy = false;
+  async function keyAliasSweep(){
+    if (aliasBusy) return; aliasBusy = true;
+    try {
+      for (const r0 of listReports()) {
+        const files = ['.pdf', '.signed.pdf'].map(x => path.join(REPORTS_DIR, r0.id + x)).filter(f => fs.existsSync(f));
+        const stamp = files.map(f => fs.statSync(f).mtimeMs).join(',');
+        if (r0.keysScanned === stamp) continue;
+        await new Promise(res => setImmediate(res));
+        const r = readMeta(r0.id); if (!r) continue;
+        const found = [...new Set(files.flatMap(pdfLinkKeys))].filter(k => k !== r.photoKey && k !== EXAMPLE_KEY);
+        const before = (r.photoKeys || []).join(',');
+        r.photoKeys = [...new Set([...(r.photoKeys || []), ...found])].slice(0, 10);
+        r.keysScanned = stamp;
+        fs.writeFileSync(path.join(REPORTS_DIR, r.id + '.json'), JSON.stringify(r, null, 2));
+        for (const k of r.photoKeys) keyToId.set(k, r.id);
+        if (r.photoKeys.join(',') !== before) console.log('photo links: report ' + r.id + ' (' + (r.address || '') + ') also answers to ' + r.photoKeys.length + ' earlier photo key(s) found in its PDF');
+      }
+    } catch (e) { console.error('photo key sweep failed:', e.message); }
+    finally { aliasBusy = false; }
+  }
+  setTimeout(() => keyAliasSweep().catch(() => {}), 50 * 1000).unref();
+  setInterval(() => keyAliasSweep().catch(() => {}), 20 * 60 * 1000).unref();
   // Online backups of reports while they're being done (drafts.js), listed on /admin.
   // A report finished on a phone whose PDF never arrived is made from its backup (drafts.js) and filed here.
   const accessToken = req => { const m = /(?:^|;\s*)diy_access=([\w-]{12,40})/.exec(req.headers.cookie || ''); return m ? m[1] : ''; };
