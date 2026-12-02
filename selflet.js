@@ -48,7 +48,7 @@ function mount(app, ctx){
 <p>When you manage the tenancy yourself, nobody else holds the paperwork. If the tenant disagrees about the condition when they leave, what you can show is what you recorded at the start.</p>
 <ul><li><b>The date and time are burned into every photo</b>, not just stored with the file.</li><li><b>Every item in every room</b> needs a photo before the room can be finished, and at least 8 photos per room.</li><li><b>Meter readings, keys and alarms</b> are in the report, with photos.</li><li><b>Backed up online as you go</b>, and emailed to you as a PDF with a link to view it at any time.</li></ul>
 <p>Keep the report with the property in the free <a href="/landlords">landlord dashboard</a>, alongside the Gas Safety certificate, EICR, EPC, rent and receipts.</p>
-<p>Thinking of handing it to an agent after all? Our sister site’s <a href="https://localestateagents.co.uk/letting-agent-comparison">letting agent comparison</a> lists the letting agents near you with the fees they publish on their own websites.</p></div>
+<p>Thinking of handing it to an agent after all? Our partner site’s <a href="https://localestateagents.co.uk/letting-agent-comparison">letting agent comparison</a> lists the letting agents near you with the fees they publish on their own websites.</p></div>
 
 <div class="card as-sec"><h2>You do it, or your tenant does</h2>
 <ol><li><b>Do it yourself</b> at the property before the tenant moves in: open the app, walk round room by room, sign, and pay £29.99 when it’s finished.</li>
