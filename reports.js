@@ -1393,6 +1393,14 @@ ${hasPrev ? `<link rel="prefetch" href="${prevUrl}.jpg">` : ''}${hasNext ? `<lin
   nav.pv a:active { filter:brightness(1.25); }
   nav.pv a.disabled { opacity:.32; pointer-events:none; }
   nav.pv .count { flex:0 0 auto; text-align:center; color:#9AA4B5; font-size:13px; font-weight:600; min-width:70px; }
+  /* On a computer the whole thing fits one screen: the photo fills the height left between the title and the Prev/Next bar, never taller than the window. Phones are left as they are (fill the width). */
+  @media (min-width:700px){
+    body { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
+    header { flex:0 0 auto; }
+    main { flex:1 1 auto; min-height:0; padding:0 16px 10px; align-items:center; }
+    main img { max-height:100%; width:auto; object-fit:contain; }
+    nav.pv { flex:0 0 auto; position:static; }
+  }
 </style></head><body>
 ${ok ? `<header><h1>${esc(f.info.title || 'Photograph')}</h1><div class="sub">${esc([f.meta && f.meta.address, taken ? 'Taken ' + taken : ''].filter(Boolean).join(' · '))}</div></header>
 <main><img src="/p/${esc(key)}/${f.n}.jpg" alt="${esc(f.info.title || 'Photograph')}"></main>
