@@ -142,6 +142,37 @@ async function remindUnused(rec, link, replyTo){
   } catch (e) { console.error('unused-link reminder failed:', e.message); return false; }
 }
 
+// The moment a report (or pack) is paid for, email the owner's own inbox as well as the phone push — so a sale is
+// never missed when the ntfy app isn't to hand — and say where the buyer came from, so the owner can see what's
+// working. Needs RESEND_API_KEY and REPORT_TO_EMAIL; without them the ntfy alert still fires and this does nothing.
+async function emailOwnerSale(rec, source, adminUrl){
+  const key = env('RESEND_API_KEY'), to = (env('REPORT_TO_EMAIL') || '').trim();
+  if (!key || !to) return false;
+  const from = env('REPORT_FROM_EMAIL') || 'DIY Inventory <onboarding@resend.dev>';
+  const when = new Date(rec.paidAt || Date.now()).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' });
+  const amount = '£' + Number(rec.amount).toFixed(2);
+  const what = rec.pack ? (rec.pack + '-report pack') : ('One report' + (rec.for === 'tenant' ? ' (bought for a tenant)' : ''));
+  const text = [
+    (rec.pack ? 'Pack sold' : 'Report sold') + ': ' + amount + ' (GBP).', '',
+    'What: ' + what,
+    'Buyer: ' + ([rec.name, rec.email].filter(Boolean).join(' · ') || 'no name or email given'),
+    'Came from: ' + (source || 'not recorded'),
+    'Paid: ' + when + ' by card' + (rec.provider === 'sumup' ? ' (SumUp)' : ' (Stripe)'),
+    'Order reference: ' + rec.ref, '',
+    adminUrl ? 'See it on your admin page: ' + adminUrl : '', '',
+    'DIY Inventory'
+  ].filter(l => l !== undefined).join('\n');
+  try {
+    const res = await fetch((env('RESEND_API_BASE') || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', {   // the base can point at a mock, for tests only
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, to: [to], subject: (rec.pack ? 'Pack sold' : 'Report sold') + ': ' + amount + (source ? ' · ' + source.split(' · ')[0] : ''), text })
+    });
+    if (!res.ok) { console.error('owner sale email failed: HTTP ' + res.status, (await res.text().catch(() => '')).slice(0, 300)); return false; }
+    return true;
+  } catch (e) { console.error('owner sale email failed:', e.message); return false; }
+}
+
 function mount(app, ctx){
   FILE = path.join(ctx.REPORTS_DIR, 'report-purchases.json');
   const { renderPage, clientIp, limiter, notify, track, PUBLIC_BASE } = ctx;
@@ -166,18 +197,22 @@ function mount(app, ctx){
       update(rec.ref, r => { r.agentToken = a.token; }); out.agentToken = a.token; out.left = a.credits - (a.uses || 0);
       if (ctx.agentDashKey) out.dash = (PUBLIC_BASE ? PUBLIC_BASE.replace(/\/+$/, '') : req ? baseOf(req) : '') + '/agent/' + ctx.agentDashKey(a.id);
     }
+    const src = first ? (() => { try { return require('./origin').line(out.origin); } catch (e) { return ''; } })() : '';
+    const adminBase = PUBLIC_BASE ? PUBLIC_BASE.replace(/\/+$/, '') : '';
     if (first && out.pack) {
       console.log('report pack: paid ' + rec.ref + ' (' + out.pack + ' reports, ' + rec.provider + ')');
       if (track) track(req, 'report_purchase', Number(out.amount));
       try { require('./analytics').lead(req, 'purchase', rec.origin); } catch (e) {}
-      if (notify) notify({ title: 'Agent pack sold: ' + out.pack + ' reports, £' + Number(out.amount).toFixed(0), message: [out.name, out.contact, out.email].filter(Boolean).join(' · ') + '\nPaid by ' + (rec.provider === 'sumup' ? 'SumUp' : 'Stripe'), tags: ['moneybag'], click: PUBLIC_BASE ? PUBLIC_BASE.replace(/\/+$/, '') + '/admin#agents' : '' });
+      if (notify) notify({ title: 'Agent pack sold: ' + out.pack + ' reports, £' + Number(out.amount).toFixed(0), message: [[out.name, out.contact, out.email].filter(Boolean).join(' · ') + '\nPaid by ' + (rec.provider === 'sumup' ? 'SumUp' : 'Stripe'), src ? 'From: ' + src : ''].filter(Boolean).join('\n'), tags: ['moneybag'], click: adminBase ? adminBase + '/admin#agents' : '' });
+      emailOwnerSale(out, src, adminBase ? adminBase + '/admin#agents' : '').catch(() => {});
       const link = PUBLIC_BASE ? PUBLIC_BASE.replace(/\/+$/, '') + '/?access=' + out.agentToken + '&start=checkin' : req ? linkOf(out, req) : '';
       if (out.email && link) emailBuyer(out, link).then(ok => { if (ok) update(rec.ref, r => { r.emailedAt = new Date().toISOString(); }); });
     } else if (first) {
       console.log('report: paid ' + rec.ref + ' (' + rec.provider + ')');
       if (track) track(req, 'report_purchase', PRICE);
       try { require('./analytics').lead(req, 'purchase', rec.origin); } catch (e) {}
-      if (notify) notify({ title: 'Report sold: ' + PRICE_TEXT, message: [(out.name || out.email) ? [out.name, out.email].filter(Boolean).join(' · ') : 'No name or email given', (out.for === 'tenant' ? 'Bought for a tenant' : 'Bought on /buy') + ' · paid by ' + (rec.provider === 'sumup' ? 'SumUp' : 'Stripe')].join('\n'), tags: ['moneybag'], click: PUBLIC_BASE ? PUBLIC_BASE.replace(/\/+$/, '') + '/admin#purchases' : '' });
+      if (notify) notify({ title: 'Report sold: ' + PRICE_TEXT, message: [(out.name || out.email) ? [out.name, out.email].filter(Boolean).join(' · ') : 'No name or email given', (out.for === 'tenant' ? 'Bought for a tenant' : 'Bought on /buy') + ' · paid by ' + (rec.provider === 'sumup' ? 'SumUp' : 'Stripe'), src ? 'From: ' + src : ''].filter(Boolean).join('\n'), tags: ['moneybag'], click: adminBase ? adminBase + '/admin#purchases' : '' });
+      emailOwnerSale(out, src, adminBase ? adminBase + '/admin#purchases' : '').catch(() => {});
       const link = PUBLIC_BASE ? PUBLIC_BASE.replace(/\/+$/, '') + '/?access=' + out.token : req ? linkOf(out, req) : '';
       if (out.email && link) emailBuyer(out, link).then(ok => { if (ok) update(rec.ref, r => { r.emailedAt = new Date().toISOString(); }); });
     }
