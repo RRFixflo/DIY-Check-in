@@ -97,4 +97,18 @@ function html(o, esc){
   return '<div class="sub origin"' + trail + '>📍 ' + bits.join(' · ') + '</div>';
 }
 
-module.exports = { of, html, label, classify };
+// One short plain-text line for a phone alert or an email: the source, any campaign/keyword, the page they landed on,
+// the device and the town. Same facts as html(), without the markup.
+function line(o){
+  if (!o) return 'Source not recorded';
+  const bits = [label(o)];
+  if (o.utm && o.utm.campaign) bits.push('campaign “' + o.utm.campaign + '”' + (o.utm.term ? ', keyword “' + o.utm.term + '”' : ''));
+  else if (o.utm && o.utm.term) bits.push('keyword “' + o.utm.term + '”');
+  if (o.referrer && o.channel !== 'Direct') bits.push('from ' + o.referrer.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60));
+  if (o.landing) bits.push('landed on ' + path(o.landing));
+  if (o.device) bits.push(o.device);
+  if (o.place) bits.push([o.place.city, o.place.region, o.place.country].filter(Boolean).join(', '));
+  return bits.filter(Boolean).join(' · ');
+}
+
+module.exports = { of, html, label, line, classify };
