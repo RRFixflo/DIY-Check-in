@@ -1720,6 +1720,7 @@ ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
           ${notPaid(r) || (!r.sentAt && r.source !== 'uploaded') ? `<form method="post" action="/admin/reports/${r.id}/complete" onsubmit="return confirm('Mark this report as complete${notPaid(r) ? ' and paid' : ''}? Its online link will work and any copies are emailed.')"><button class="btn primary">Mark as complete</button></form>` : ''}
           <a class="btn" href="/admin/reports/${r.id}.pdf" target="_blank" rel="noopener">View</a>
           <a class="btn" href="/admin/reports/${r.id}.pdf?download=1">Download</a>
+          <button class="btn" type="button" title="Send the PDF itself by WhatsApp, Mail, Messages… (on a phone), or save it to attach" onclick="sharePdf(this,'${r.id}')">📤 Send PDF</button>
           ${r.source !== 'uploaded' ? `<a class="btn" href="/admin/reports/${r.id}/edit" title="Open it in the app on this device, change anything, finish again: it replaces this report (same link and payment)">✏️ Edit</a>` : ''}
           ${!notPaid(r) && r.photoKey ? `<button class="btn" type="button" title="Copy the report's online link to send by WhatsApp, text or email" onclick="copyLink(this,'${esc(onlineLink(r) || '/report/' + r.photoKey)}')">🔗 Copy link</button>` : ''}
           ${signableReport(r) ? `<button class="btn" type="button" title="Copy the link to send the tenant so they check the report and sign it online — their signed page is added to this report" onclick="copyLink(this,'${esc(signShareLink(r) || '/sign/' + r.photoKey)}')">✍️ Sign-off link</button>` : ''}
@@ -1727,8 +1728,8 @@ ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
             ${known.length ? `<div class="known"><span>Send to:</span>${known.map((k, i) => `<button type="button" class="kchip${i ? '' : ' on'}" data-e="${esc(k.e)}" data-n="${esc(k.name)}" onclick="pickTo(this)"><b>${esc(k.name || k.e)}</b> · ${esc(k.who)}<i>${esc(k.e)}</i></button>`).join('')}</div>` : ''}
             <label>Email address<input type="email" name="to" required placeholder="name@example.com" value="${esc(known[0] ? known[0].e : '')}"></label>
             <label>Their name <span>(optional)</span><input name="name" placeholder="e.g. Mr Smith" value="${esc(known[0] ? known[0].name : '')}"></label>
-            <label>Message<textarea name="note" rows="4">Please find the ${esc((r.inspectionType || 'inventory').toLowerCase())} report for ${esc(r.address || 'your property')} below. You can view it online and download the PDF.</textarea></label>
-            <div class="mrow"><button class="btn primary">Send the link</button><span class="mres"></span></div></form></details>` : ''}
+            <label>Message<textarea name="note" rows="4">Please find the ${esc((r.inspectionType || 'inventory').toLowerCase())} report for ${esc(r.address || 'your property')} attached as a PDF. You can also view it online.</textarea></label>
+            <div class="mrow"><button class="btn primary">Send the PDF</button><span class="mres"></span></div></form></details>` : ''}
           <details class="more"><summary class="btn">More ▾</summary><div class="menu">
             ${!notPaid(r) && r.photoKey ? `<button class="mi" type="button" onclick="copyLink(this,'${esc(onlineLink(r) || '/report/' + r.photoKey)}')">🔗 Copy link</button><a class="mi" href="/report/${r.photoKey}" target="_blank" rel="noopener">🌐 Open the online page</a>` : ''}
             ${!notPaid(r) && !r.photoKey ? `<form method="post" action="/admin/reports/${r.id}/link"><button class="mi">🌐 Make an online link</button></form>` : ''}
@@ -1929,9 +1930,23 @@ function pickTo(b){ const f = b.closest('form'); f.to.value = b.dataset.e; f.nam
 function sendLink(f, id){
   const out = f.querySelector('.mres'), btn = f.querySelector('button'); btn.disabled = true; out.className = 'mres'; out.textContent = 'Sending…';
   fetch('/admin/reports/' + id + '/email', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams(new FormData(f)) })
-    .then(r => r.json().catch(() => ({})).then(d => { btn.disabled = false; if (d.ok) { out.className = 'mres ok'; out.textContent = '✓ Sent to ' + d.to; f.to.value = ''; f.name.value = ''; } else { out.className = 'mres bad'; out.textContent = d.error || 'It didn’t send.'; } }))
+    .then(r => r.json().catch(() => ({})).then(d => { btn.disabled = false; if (d.ok) { out.className = 'mres ok'; out.textContent = '✓ Sent to ' + d.to + (d.pdf ? ' with the PDF' : ' (link only: too big to attach)'); f.to.value = ''; f.name.value = ''; } else { out.className = 'mres bad'; out.textContent = d.error || 'It didn’t send.'; } }))
     .catch(() => { btn.disabled = false; out.className = 'mres bad'; out.textContent = 'No connection. Try again.'; });
   return false;
+}
+// Send the PDF itself (the owner: "I should easily be able to send a report by a PDF"): on a phone the share sheet
+// opens with the PDF attached (WhatsApp, Mail, Messages…); elsewhere it downloads, ready to attach. The signed copy
+// once there is one, and the lighter email-sized copy for a very large report (/admin/reports/:id/send.pdf).
+function sharePdf(btn, id){
+  const was = btn.textContent; btn.disabled = true; btn.textContent = 'Getting the PDF…';
+  fetch('/admin/reports/' + id + '/send.pdf').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); const n = (/filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'report.pdf'; return r.blob().then(b => new File([b], n, { type: 'application/pdf' })); })
+    .then(file => {
+      btn.disabled = false; btn.textContent = was;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: file.name }).catch(() => {});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      btn.textContent = 'Saved ✓ attach it to your email'; setTimeout(() => btn.textContent = was, 4000);
+    })
+    .catch(e => { btn.disabled = false; btn.textContent = was; alert('The PDF couldn’t be fetched: ' + e.message); });
 }
 function copyLink(btn, url){
   const was = btn.textContent, done = () => { btn.textContent = 'Copied ✓'; setTimeout(() => btn.textContent = was, 2000); };
@@ -1967,6 +1982,15 @@ async function uploadPdfs(input){
 </main></body></html>`);
   });
 
+  // The PDF to send (the 📤 Send PDF button): the signed copy once there is one, made lighter when it's too big for email.
+  app.get('/admin/reports/:id/send.pdf', requireAdmin, async (req, res) => {
+    const id = String(req.params.id), meta = ID_RE.test(id) && readMeta(id);
+    if (!meta) return res.status(404).type('text/plain').send('Report not found.');
+    const buf = await pdfForEmail(meta) || (() => { const f = path.join(REPORTS_DIR, id + (fs.existsSync(path.join(REPORTS_DIR, id + '.signed.pdf')) ? '.signed.pdf' : '.pdf')); return fs.readFileSync(f); })();
+    const name = (meta.fileName || (id + '.pdf')).replace(/[^\w .,()-]/g, '-');
+    res.set({ 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' });
+    res.type('application/pdf').send(buf);
+  });
   app.get('/admin/reports/:file', requireAdmin, (req, res) => {
     const id = String(req.params.file).replace(/\.pdf$/, '');
     const meta = ID_RE.test(id) && readMeta(id);
@@ -2032,10 +2056,10 @@ async function uploadPdfs(input){
           pdf ? { attachments: [{ filename: r.fileName || (r.id + '.pdf'), content: pdf.toString('base64') }] } : {}, REPORT_TO_EMAIL ? { reply_to: REPORT_TO_EMAIL } : {})) });
       if (!resp.ok) { const t = (await resp.text().catch(() => '')).slice(0, 300); console.error('report link email failed: HTTP ' + resp.status, t); let m = ''; try { m = JSON.parse(t).message; } catch (e) {} return res.status(502).json({ error: 'The email didn’t go: ' + (m || 'HTTP ' + resp.status) }); }
     } catch (e) { return res.status(502).json({ error: 'The email didn’t go: ' + e.message }); }
-    const now = readMeta(id) || r; now.linkEmails = (now.linkEmails || []).concat([{ to, name, at: new Date().toISOString() }]).slice(-50);
+    const now = readMeta(id) || r; now.linkEmails = (now.linkEmails || []).concat([{ to, name, at: new Date().toISOString(), pdf: !!pdf }]).slice(-50);
     fs.writeFileSync(path.join(REPORTS_DIR, id + '.json'), JSON.stringify(now, null, 2));
     console.log('report link emailed by the owner: ' + id + ' → ' + to);
-    res.json({ ok: true, to });
+    res.json({ ok: true, to, pdf: !!pdf });
   });
   // The owner (only) makes a copy of a report as another type, e.g. a check-out copied as a check-in: the same rooms,
   // items, conditions and photos from its online backup, a new reference and photo key, built with the app's own
