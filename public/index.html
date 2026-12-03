@@ -670,6 +670,14 @@
   .type-chip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   .type-opts { display: grid; gap: 8px; margin: 10px 0 12px; }
   .move-btn { position: absolute; right: 4px; bottom: 4px; border: 0; border-radius: 999px; padding: 3px 8px; font: 600 11px/1.3 inherit; background: rgba(15,23,42,.78); color: #fff; cursor: pointer; }
+  .item-thumb.just-moved { box-shadow: 0 0 0 3px #F59E0B; }
+  .item-thumb.just-moved::before { content: 'Just moved'; position: absolute; top: 3px; left: 3px; z-index: 2; padding: 1px 6px; border-radius: 999px; background: #F59E0B; color: #111; font: 700 10px/1.5 sans-serif; }
+  .item-thumb.flash { animation: mvflash 1.2s ease 2; } @keyframes mvflash { 50% { transform: scale(1.08); } }
+  #moveBar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9000; max-width: 640px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: #0F172A; color: #fff; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5); }
+  #moveBar .mb-ph { display: flex; gap: 4px; align-items: center; } #moveBar .mb-ph img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 2px #F59E0B; } #moveBar .mb-ph span { font-size: 12px; padding-left: 2px; }
+  #moveBar .mb-t { flex: 1 1 180px; min-width: 0; } #moveBar .mb-t b { display: block; font-size: 14px; } #moveBar .mb-t small { display: block; font-size: 12px; opacity: .8; }
+  #moveBar .mb-b { display: flex; gap: 6px; align-items: center; } #moveBar .btn { background: #fff; color: #0F172A; border: 0; } #moveBar .mb-x { color: #fff; }
+  @media (prefers-reduced-motion: reduce) { .item-thumb.flash { animation: none; } }
   .mv-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line, #e3e5ec); border-radius: 12px; padding: 8px 10px; }
   .mv-room h4 { margin: 8px 0 2px; font-size: 14px; } .mv-g { margin: 6px 0 8px; } .mv-g > span { display: block; font-size: 12px; font-weight: 600; color: var(--ink-soft, #64748b); margin-bottom: 4px; }
   .mv-ph { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2062,7 +2070,7 @@ function applyMovePhoto(){
   const [toRoomId, toItemId] = v.split('|');
   const to = state.rooms.find(r => r.id === toRoomId), toItem = to && toItemId !== '_extra' ? to.items.find(i => i.id === toItemId) : null;
   if (!to || (toItemId !== '_extra' && !toItem)) { closeMovePhoto(); return; }
-  let moved = 0, full = false; const toAssess = [];
+  let moved = 0, full = false; const toAssess = [], undo = [], srcSaved = new Map();
   for (const k of movePick.sel) {
     const [rId, iId, pId] = k.split('|');
     if (rId === toRoomId && iId === toItemId) continue;           // already there
@@ -2071,6 +2079,8 @@ function applyMovePhoto(){
     if (from !== to && roomPhotoSpace(to, toItem) <= 0) { full = true; break; }
     const [photo] = list.splice(at, 1);
     const fromItem = iId === '_extra' ? null : from.items.find(i => i.id === iId);
+    if (fromItem && !srcSaved.has(fromItem.id)) srcSaved.set(fromItem.id, { roomId: rId, condition: fromItem.condition, aiObservation: fromItem.aiObservation, aiChange: fromItem.aiChange });
+    undo.push({ photo, aiCheck: photo.aiCheck, fromRoomId: rId, fromItemId: iId, fromIndex: at, fromLabel: from.name + ' · ' + (fromItem ? fromItem.label : 'General views') });
     const hadAi = photo.aiCheck && photo.aiCheck.condition;
     // What the AI said about it described the old item: drop that, keep the photo-quality note.
     photo.aiCheck = photo.aiCheck && photo.aiCheck.status === 'warn' && !photo.aiCheck.condition ? photo.aiCheck : { status: 'ok', note: '' };
@@ -2082,9 +2092,53 @@ function applyMovePhoto(){
     moved++; if (toItem && toAssess.length < 1) toAssess.push(photo.id);
   }
   closeMovePhoto();
+  lastMove = moved ? { at: Date.now(), toRoomId, toItemId, toLabel: to.name + ' · ' + (toItem ? toItem.label : 'General views'), moves: undo, src: [...srcSaved.entries()], ids: new Set(undo.map(u => u.photo.id)) } : null;
+  if (lastMove && to.id !== (getActiveRoom() || {}).id) state.activeRoomId = to.id;   // go to where they went, so they can be checked
   persist(); render();
-  notice((moved ? (moved === 1 ? 'Moved 1 photo' : 'Moved ' + moved + ' photos') + ' to ' + to.name + ' · ' + (toItem ? toItem.label : 'General views') + '.' : 'Nothing to move.') + (full ? ' ' + roomFullMessage(to, toItem) : ''));
+  if (moved) showMoveBar(); else notice('Nothing to move.');
+  if (full) notice(roomFullMessage(to, toItem));
   if (toItem && toAssess.length && aiEnabled !== false && !toItem.condition) assessItemPhoto(to.id, toItem.id, toAssess[0]);
+}
+// After a move (the owner: "I should know which photo I've just moved in case I've made an error"): a bar shows the
+// photos just moved and where to, with Show me (scrolls to them, marked "Just moved") and Undo (back where they were,
+// with the AI verdicts and conditions they had). The marks stay for 10 minutes or until the next move.
+let lastMove = null;
+function justMoved(p){ return !!(lastMove && lastMove.ids.has(p.id) && Date.now() - lastMove.at < 600000); }
+function showMoveBar(){
+  let bar = document.getElementById('moveBar');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'moveBar'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
+  if (!lastMove) { bar.remove(); return; }
+  const m = lastMove, n = m.moves.length, froms = [...new Set(m.moves.map(u => u.fromLabel))];
+  bar.innerHTML = `<div class="mb-ph">${m.moves.slice(0, 6).map(u => `<img src="${u.photo.dataUrl}" alt="">`).join('')}${n > 6 ? `<span>+${n - 6}</span>` : ''}</div>
+    <div class="mb-t"><b>${n === 1 ? 'Moved 1 photo' : 'Moved ' + n + ' photos'} to ${escapeHtml(m.toLabel)}</b><small>From ${escapeHtml(froms.slice(0, 2).join(', '))}${froms.length > 2 ? ' and ' + (froms.length - 2) + ' more' : ''}</small></div>
+    <div class="mb-b"><button type="button" class="btn btn-small" onclick="showMoved()">Show me</button><button type="button" class="btn btn-small" onclick="undoMove()">↶ Undo</button><button type="button" class="btn-ghost mb-x" onclick="hideMoveBar()" aria-label="Close">✕</button></div>`;
+  clearTimeout(showMoveBar.t); showMoveBar.t = setTimeout(hideMoveBar, 45000);
+}
+function hideMoveBar(){ const b = document.getElementById('moveBar'); if (b) b.remove(); }
+function showMoved(){
+  if (!lastMove) return;
+  if ((getActiveRoom() || {}).id !== lastMove.toRoomId) { state.activeRoomId = lastMove.toRoomId; render(); }
+  const el = document.querySelector('.item-thumb.just-moved');
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelectorAll('.item-thumb.just-moved').forEach(t => { t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }); }
+}
+function undoMove(){
+  const m = lastMove; if (!m) return;
+  const to = state.rooms.find(r => r.id === m.toRoomId);
+  for (const u of m.moves.slice().reverse()) {
+    const dest = to ? movePhotosOf(to, m.toItemId) : null, i = dest ? dest.findIndex(p => p.id === u.photo.id) : -1;
+    if (i < 0) continue;
+    dest.splice(i, 1);
+    const from = state.rooms.find(r => r.id === u.fromRoomId); if (!from) continue;
+    const back = movePhotosOf(from, u.fromItemId);
+    u.photo.aiCheck = u.aiCheck;
+    back.splice(Math.min(u.fromIndex, back.length), 0, u.photo);
+  }
+  for (const [itemId, v] of m.src) { const r = state.rooms.find(x => x.id === v.roomId), it = r && r.items.find(i => i.id === itemId); if (it) { it.condition = v.condition; it.aiObservation = v.aiObservation; it.aiChange = v.aiChange; } }
+  const fromRoom = m.moves[0] && m.moves[0].fromRoomId;
+  lastMove = null; hideMoveBar();
+  if (fromRoom) state.activeRoomId = fromRoom;
+  persist(); render();
+  notice(m.moves.length === 1 ? 'Undone: the photo is back where it was.' : 'Undone: the ' + m.moves.length + ' photos are back where they were.');
 }
 function deleteExtraPhoto(roomId, photoId){
   const room = state.rooms.find(r => r.id === roomId); if (!room) return;
@@ -5065,7 +5119,7 @@ function itemCardHTML(room, item){
         <div class="item-photo-row">
           ${roomPhotoSpace(room, item) > 0 ? `<button type="button" class="add-item-photo" onclick="triggerItemFileInput('${room.id}','${item.id}')" aria-label="Add photo">${ICONS.camera}<span>Add</span></button>` : `<button type="button" class="add-item-photo is-full" onclick="notice(${escapeHtml(JSON.stringify(roomFullMessage(room, item)))})" aria-label="Room photo limit reached">${ICONS.camera}<span>Full</span></button>`}
           ${item.photos.map(p => `
-            <div class="item-thumb">
+            <div class="item-thumb${justMoved(p) ? ' just-moved' : ''}">
               <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.dataUrl}')" alt="${escapeHtml(item.label)}">
               ${aiBadgeHTML(p)}
               <button type="button" class="del-btn" onclick="deleteItemPhoto('${room.id}','${item.id}','${p.id}')" aria-label="Delete photo">×</button>
@@ -5191,7 +5245,7 @@ function renderCapture(){
           <div class="item-photo-row">
             ${roomPhotoSpace(room, null) > 0 ? `<button type="button" class="add-item-photo" onclick="triggerExtraFileInput('${room.id}')" aria-label="Add photo">${ICONS.camera}<span>Add</span></button>` : `<button type="button" class="add-item-photo is-full" onclick="notice(${escapeHtml(JSON.stringify(roomFullMessage(room, null)))})" aria-label="Room photo limit reached">${ICONS.camera}<span>Full</span></button>`}
             ${room.extraPhotos.map(p => `
-              <div class="item-thumb">
+              <div class="item-thumb${justMoved(p) ? ' just-moved' : ''}">
                 <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.dataUrl}')" alt="Additional photo">
                 <button type="button" class="del-btn" onclick="deleteExtraPhoto('${room.id}','${p.id}')" aria-label="Delete photo">×</button>
                 <button type="button" class="move-btn" onclick="openMovePhoto('${room.id}','_extra','${p.id}')" aria-label="Move this photo to an item" title="Belongs to an item? Move it">⇄ Move</button>
