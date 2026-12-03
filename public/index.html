@@ -677,6 +677,10 @@
   .item-thumb.just-moved { box-shadow: 0 0 0 3px #F59E0B; }
   .item-thumb.just-moved::before { content: 'Moved'; position: absolute; top: 3px; left: 3px; z-index: 2; padding: 1px 6px; border-radius: 999px; background: #F59E0B; color: #111; font: 700 10px/1.5 sans-serif; }
   .item-thumb.flash { animation: mvflash 1.2s ease 2; } @keyframes mvflash { 50% { transform: scale(1.08); } }
+  #fileAsk { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 10050; max-width: 560px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: #FFFBEB; color: #1F2937; box-shadow: 0 0 0 2px #F59E0B, 0 14px 34px -12px rgba(0,0,0,.55); }
+  #fileAsk > img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; }
+  #fileAsk .fa-t { flex: 1 1 180px; min-width: 0; } #fileAsk .fa-t b { font-size: 15px; } #fileAsk .fa-t small { display: block; font-size: 13px; color: #4B5563; margin-top: 2px; }
+  #fileAsk .fa-b { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; } #fileAsk .fa-b .btn { flex: 1 1 160px; min-height: 44px; }
   #moveBar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9000; max-width: 640px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: #0F172A; color: #fff; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5); }
   #moveBar .mb-ph { display: flex; gap: 4px; align-items: center; } #moveBar .mb-ph img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 2px #F59E0B; } #moveBar .mb-ph span { font-size: 12px; padding-left: 2px; }
   #moveBar .mb-t { flex: 1 1 180px; min-width: 0; } #moveBar .mb-t b { display: block; font-size: 14px; } #moveBar .mb-t small { display: block; font-size: 12px; opacity: .8; }
@@ -1833,7 +1837,9 @@ async function addPhotoFiles(files, t){
   if (added) track('first_photo', 1);
   persist();
   toAssess.forEach(a => assessItemPhoto(a.roomId, a.itemId, a.photoId));
-  if (r.room) scheduleSort(r.room.id);   // and check, a moment later, that each new photo is under the right item
+  // Checked straight away: a photo that clearly shows another item is asked about there and then (checkNewPhotos).
+  if (r.room && r.item && toAssess.length) checkNewPhotos(r.room.id, r.item.id, toAssess.map(a => a.photoId));
+  else if (r.room) scheduleSort(r.room.id);
   if (keysToAssess) assessKeysPhoto(keysToAssess.index, keysToAssess.photoId);
   return added;
 }
@@ -2070,8 +2076,8 @@ function drawMovePhoto(keepTo){
   moveCount();
 }
 function closeMovePhoto(again){ document.getElementById('moveBox').classList.add('hidden'); movePick = null; if (again && lastMove) showMoveBar(); }
-function applyMovePhoto(){
-  const v = (document.getElementById('moveTo') || {}).value || '';
+function applyMovePhoto(dest){
+  const v = dest || (document.getElementById('moveTo') || {}).value || '';
   if (!movePick || !movePick.sel.size) { notice('Tap the photos you want to move.'); return; }
   if (!v) { notice('Choose the item the photos show.'); return; }
   const [toRoomId, toItemId] = v.split('|');
@@ -2184,6 +2190,59 @@ async function sortRoomPhotos(roomId, all){
   render(); showMoveBar();
   const firstTo = moves.find(u => u.toItemId !== '_extra');
   if (firstTo && aiEnabled !== false) { const it = room2.items.find(i => i.id === firstTo.toItemId); if (it && !it.condition) assessItemPhoto(roomId, it.id, firstTo.photo.id); }
+}
+// Stopping photos going in the wrong place (the owner: "make it difficult for people to put the wrong pictures in the
+// wrong places… this seems to happen way too often"). Each new item photo is checked the moment it's added (camera or
+// gallery): the AI is shown it with the room's checklist, and if it is sure the photo shows a different item, the
+// person is asked on the spot (#fileAsk, over the camera too): "This looks like the Flooring, not the Door" with one tap
+// to file it there (moved like ⇄ Move, with Undo) or to keep it. Asked, not moved silently, so people learn to check
+// what they're photographing. A photo kept where it is is never moved by the AI later (p.sortChecked).
+const fileAskQ = [];
+async function checkNewPhotos(roomId, itemId, ids){
+  if (aiEnabled === false || !ids.length) return;
+  const room = state.rooms.find(r => r.id === roomId), item = room && room.items.find(i => i.id === itemId); if (!item) return;
+  const photos = item.photos.filter(p => ids.includes(p.id));
+  photos.forEach(p => { p.sortChecked = true; });   // the background sort leaves them to this check
+  try {
+    for (let k = 0; k < photos.length; k += 8) {
+      const batch = photos.slice(k, k + 8);
+      const body = { kind: 'sort', room: room.name, items: activeItems(room).map(i => i.label), photos: await Promise.all(batch.map(async p => ({ id: p.id, image: await shrinkPhoto(p.dataUrl, 512) }))) };
+      const r = await fetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) return;
+      const d = await r.json().catch(() => ({}));
+      (d.photos || []).forEach(a => {
+        if (a.confidence !== 'high' || a.item === item.label) return;
+        if (!item.photos.some(p => p.id === a.id)) return;   // moved or deleted meanwhile
+        fileAskQ.push({ roomId, itemId, photoId: a.id, to: a.item });
+      });
+    }
+  } catch (e) { return; }
+  persist(); showFileAsk();
+}
+function showFileAsk(){
+  let box = document.getElementById('fileAsk');
+  // Only questions about photos still where they were.
+  while (fileAskQ.length) { const q = fileAskQ[0], rm = state.rooms.find(r => r.id === q.roomId), it = rm && rm.items.find(i => i.id === q.itemId); if (it && it.photos.some(p => p.id === q.photoId)) break; fileAskQ.shift(); }
+  if (!fileAskQ.length) { if (box) box.remove(); return; }
+  const q = fileAskQ[0], rm = state.rooms.find(r => r.id === q.roomId), it = rm.items.find(i => i.id === q.itemId), ph = it.photos.find(p => p.id === q.photoId);
+  if (!box) { box = document.createElement('div'); box.id = 'fileAsk'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-live', 'assertive'); document.body.appendChild(box); }
+  const more = fileAskQ.length - 1;
+  box.innerHTML = `<img src="${ph.dataUrl}" alt="">
+    <div class="fa-t"><b>This looks like the ${escapeHtml(q.to === 'General views' ? 'general view of the room' : q.to)}</b><small>You took it for <b>${escapeHtml(it.label)}</b>${more ? ` · ${more} more to check` : ''}</small></div>
+    <div class="fa-b"><button type="button" class="btn btn-primary btn-small" onclick="fileAskAnswer(true)">Put it under ${escapeHtml(q.to)}</button><button type="button" class="btn btn-small" onclick="fileAskAnswer(false)">No, it’s the ${escapeHtml(it.label)}</button></div>`;
+  try { if (navigator.vibrate) navigator.vibrate([20, 60, 20]); } catch (e) {}
+}
+function fileAskAnswer(move){
+  const q = fileAskQ.shift(); if (!q) return showFileAsk();
+  if (move) {
+    const room = state.rooms.find(r => r.id === q.roomId), toItem = q.to === 'General views' ? null : room && activeItems(room).find(i => i.label === q.to);
+    if (room && (toItem || q.to === 'General views')) {
+      movePick = { roomId: q.roomId, all: false, sel: new Set([q.roomId + '|' + q.itemId + '|' + q.photoId]) };
+      applyMovePhoto(room.id + '|' + (toItem ? toItem.id : '_extra'));
+      if (camera.open) hideMoveBar();   // in the camera the question itself was the confirmation; Undo stays on the rooms screen
+    }
+  }
+  showFileAsk();
 }
 function hideMoveBar(){ const b = document.getElementById('moveBar'); if (b) b.remove(); }
 function showMoved(){
