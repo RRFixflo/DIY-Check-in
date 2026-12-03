@@ -869,7 +869,25 @@ var se=_g('signemail');if(se)se.onclick=function(){location.href='mailto:?subjec
     const m = s.meta || {}, type = String(m.inspectionType || 'check-in').toLowerCase();
     return [name ? 'Hi ' + name.split(' ')[0] + ',' : 'Hi,', '',
       'Just a reminder that your ' + type + ' report for ' + (m.address || 'the property') + ' isn’t finished yet.',
-      'Everything you’ve done so far is saved. Tap the link below to carry on where you left off, then sign and finish it.', ''].join('\n');
+      'Everything you’ve done so far is saved. Tap the link below to carry on where you left off, then sign and finish it.', '',
+      ...(left => left.length ? ['Still to do:', ...left.map(x => '- ' + x), '', 'In the app, the “📋 What’s left” button takes you straight to each one.', ''] : [])(leftOf(s))].join('\n');
+  };
+  // What a backup still needs, in plain words, for the reminder emails (the app's whatsLeft(), shortened).
+  const leftOf = s => {
+    const out = [], P = s.property || {};
+    try {
+      if (!((P.exterior || {}).photos || []).length) out.push('A photo of the front of the property');
+      (s.rooms || []).forEach(r => {
+        const items = (r.items || []).filter(i => !i.notApplicable);
+        const noPhoto = items.filter(i => !(i.photos || []).length).map(i => i.label), noCond = items.filter(i => (i.photos || []).length && !i.condition).map(i => i.label);
+        const list = (a, n) => a.slice(0, n).join(', ') + (a.length > n ? ' and ' + (a.length - n) + ' more' : '');
+        if (noPhoto.length) out.push(r.name + ': photograph ' + list(noPhoto, 4) + ' (or mark “Not in this property”)');
+        if (noCond.length) out.push(r.name + ': choose the condition of ' + list(noCond, 4));
+        if (!((r.condition || {}).cleanliness)) out.push(r.name + ': choose how clean the room is');
+      });
+      if (!s.signatureDataUrl) out.push('Sign it on the Review & sign screen');
+    } catch (e) {}
+    return out.slice(0, 12);
   };
   app.get('/continue/:key', (req, res) => {
     const key = String(req.params.key).toLowerCase();

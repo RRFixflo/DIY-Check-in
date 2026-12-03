@@ -677,6 +677,16 @@
   .item-thumb.just-moved { box-shadow: 0 0 0 3px #F59E0B; }
   .item-thumb.just-moved::before { content: 'Moved'; position: absolute; top: 3px; left: 3px; z-index: 2; padding: 1px 6px; border-radius: 999px; background: #F59E0B; color: #111; font: 700 10px/1.5 sans-serif; }
   .item-thumb.flash { animation: mvflash 1.2s ease 2; } @keyframes mvflash { 50% { transform: scale(1.08); } }
+  #leftBtn { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 11px 16px; border: 0; border-radius: 999px; background: #0F172A; color: #fff; font: 700 15px/1.2 inherit; box-shadow: 0 10px 26px -10px rgba(0,0,0,.55); cursor: pointer; }
+  #leftBtn span { min-width: 24px; padding: 2px 7px; border-radius: 999px; background: #F59E0B; color: #111; font-size: 13px; text-align: center; }
+  body:has(#leftBtn) #app { padding-bottom: 84px; }   /* so the button never sits over the last buttons on the page */
+  body:has(#moveBar) #leftBtn, body:has(#fileAsk) #leftBtn, body:has(.camera:not(.hidden)) #leftBtn { display: none; }
+  .left-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
+  .left-list .left-h { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748B; margin: 12px 0 4px; }
+  .left-list button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; margin: 0 0 6px; border: 0; border-radius: 12px; background: #F1F5F9; color: #0F172A; font: 500 15px/1.35 inherit; cursor: pointer; }
+  .left-list button span { font-size: 20px; color: #64748B; }
+  .link-btn { border: 0; background: none; padding: 0; color: var(--accent, #1d4ed8); font: 700 inherit; text-decoration: underline; cursor: pointer; }
+  .left-spot { outline: 3px solid #F59E0B; outline-offset: 4px; border-radius: 14px; transition: outline-color .6s; }
   #fileAsk { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 10050; max-width: 560px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: #FFFBEB; color: #1F2937; box-shadow: 0 0 0 2px #F59E0B, 0 14px 34px -12px rgba(0,0,0,.55); }
   #fileAsk > img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; flex: none; }
   #fileAsk .fa-t { flex: 1 1 180px; min-width: 0; } #fileAsk .fa-t b { font-size: 15px; } #fileAsk .fa-t small { display: block; font-size: 13px; color: #4B5563; margin-top: 2px; }
@@ -3086,7 +3096,9 @@ function updateFinishButtonState(){
   if (!state.signatureDataUrl) missing.push('a signature is needed');
   if (!state.ownerEdit && !validEmail(state.meta.copyEmail)) missing.push('your email is needed, so we can send you the report link');
   btn.disabled = missing.length > 0;
-  if (help) help.textContent = missing.length ? 'Before finishing: ' + missing.join(', ') + '.' : 'Everything is complete — ready to finish.';
+  if (help) { help.textContent = missing.length ? 'Before finishing: ' + missing.join(', ') + '. ' : 'Everything is complete — ready to finish.';
+    if (missing.length) { const a = document.createElement('button'); a.type = 'button'; a.className = 'link-btn'; a.textContent = '📋 Show me what’s left'; a.onclick = openLeft; help.appendChild(a); } }
+  try { updateLeftBtn(); } catch (e) {}
 }
 
 
@@ -5230,7 +5242,7 @@ function itemCardHTML(room, item){
   const checkMark = item.notApplicable ? '–' : (hasPhoto ? '✓' : '');
   const warnPhoto = item.photos.find(p => p.aiCheck && p.aiCheck.status === 'warn');
   return `
-    <div class="item-card">
+    <div class="item-card" id="item-${item.id}">
       <div class="item-head">
         <div class="item-title-wrap">
           <span class="item-check ${checkClass}">${checkMark}</span>
@@ -5370,7 +5382,7 @@ function renderCapture(){
           <button type="button" class="btn btn-sm" onclick="addChecklistItem('${room.id}')">Add item</button>
         </div>
 
-        <div class="extra-section">
+        <div class="extra-section" id="extra-${room.id}">
           <span class="sec-label">Additional photos</span>
           <span class="sec-hint">${shortfall > 0 ? `${shortfall} more needed to reach this room's ${roomRequiredTotal(room)}-photo minimum${naCount(room) ? ` — marking items not applicable does not reduce it` : ''}.` : 'Optional — add as many more general condition photos as you like.'} ${roomTotalPhotos(room)} photo${roomTotalPhotos(room) === 1 ? '' : 's'} in this room so far.</span>
           <div class="item-photo-row">
@@ -5385,7 +5397,7 @@ function renderCapture(){
           </div>
         </div>
 
-        <div class="condition-section">
+        <div class="condition-section" id="cond-${room.id}">
           <span class="sec-label">Room condition</span>
           <div class="field">
             <label for="cleanlinessInput">Cleanliness</label>
@@ -5765,8 +5777,54 @@ function renderDone(){
 /* ============================= render dispatcher ============================= */
 function render(){
   const app = document.getElementById('app');
-  try { renderStepper(); renderInner(app); } finally { usPage(); }
+  try { renderStepper(); renderInner(app); } finally { usPage(); try { updateLeftBtn(); } catch (e) {} }
   try { updateHandoff(); } catch (e) {}
+}
+// What's left to do (the owner: "sometimes it's difficult to go back and work out how to complete it or what's
+// outstanding"): every outstanding thing in walk-round order, each one a tap that goes straight to it (the room, the
+// item card, the field) and outlines it. A button "📋 What's left · 5" sits at the bottom of the rooms, keys & meters
+// and review screens until everything is done; the review screen's "Before finishing" line opens the same list.
+function whatsLeft(){
+  const L = [], go = (view, roomId, anchor) => `goLeft('${view}','${roomId || ''}','${anchor || ''}')`;
+  if (!hasExteriorPhoto()) L.push({ t: 'Take a photo of the front of the property', go: go('capture', (state.rooms[0] || {}).id, 'exteriorCard') });
+  state.rooms.forEach(r => {
+    activeItems(r).forEach(i => {
+      if (!(i.photos || []).length) L.push({ room: r.name, t: 'Photograph the ' + i.label + (i.mandatory ? '' : ', or tap “Not in this property”'), go: go('capture', r.id, 'item-' + i.id) });
+      else if (!i.condition && !(i.photos || []).some(aiPending)) L.push({ room: r.name, t: 'Choose the condition of the ' + i.label, go: go('capture', r.id, 'item-' + i.id) });
+    });
+    const short = roomRequiredTotal(r) - roomTotalPhotos(r), missingItems = roomMissingItems(r).length;
+    if (short > missingItems) L.push({ room: r.name, t: (short - missingItems) + ' more photo' + (short - missingItems === 1 ? '' : 's') + ' of the room (general views) to reach ' + roomRequiredTotal(r), go: go('capture', r.id, 'extra-' + r.id) });
+    if (!roomConditionComplete(r)) L.push({ room: r.name, t: (r.condition || {}).hasDamage && !(r.condition.damageNotes || '').trim() ? 'Describe the damage in the room condition' : 'Choose how clean the room is (room condition)', go: go('capture', r.id, 'cond-' + r.id) });
+  });
+  detailsMissing().forEach(m => L.push({ room: 'Keys & meters', t: 'Add ' + m, go: go('details') }));
+  if (!state.declarationAccepted) L.push({ room: 'Review & sign', t: 'Confirm the declaration', go: go('review', '', 'declarationCheck') });
+  if (!state.signatureDataUrl) L.push({ room: 'Review & sign', t: 'Sign with your finger', go: go('review', '', 'sigCanvas') });
+  if (!state.ownerEdit && !validEmail(state.meta.copyEmail)) L.push({ room: 'Review & sign', t: 'Add your email, so the report can be sent to you', go: go('review', '', 'copyEmailInput') });
+  return L;
+}
+function updateLeftBtn(){
+  let b = document.getElementById('leftBtn');
+  const on = ['capture', 'details', 'review'].includes(state.view) && !state.finalizedAt, n = on ? whatsLeft().length : 0;
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'leftBtn'; b.onclick = openLeft; document.body.appendChild(b); }
+  b.innerHTML = '📋 What’s left <span>' + n + '</span>';
+}
+function openLeft(){
+  const L = whatsLeft(); let box = document.getElementById('leftBox');
+  if (!box) { box = document.createElement('div'); box.id = 'leftBox'; box.className = 'example-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.onclick = e => { if (e.target === box) closeLeft(); }; document.body.appendChild(box); }
+  let last = null;
+  box.innerHTML = `<div class="example-card"><div class="example-head"><strong>${L.length ? 'What’s left to do · ' + L.length : 'All done'}</strong><button type="button" class="btn-ghost" onclick="closeLeft()" aria-label="Close">✕</button></div>
+    ${L.length ? `<p class="type-note" style="margin-top:0">Tap one to go straight to it.</p><ul class="left-list">${L.map(x => { const h = x.room && x.room !== last ? `<li class="left-h">${escapeHtml(x.room)}</li>` : ''; last = x.room; return h + `<li><button type="button" onclick="${x.go}">${escapeHtml(x.t)}<span>›</span></button></li>`; }).join('')}</ul>`
+      : `<p>Everything is done. Go to <b>Review &amp; sign</b> and tap Finish.</p><div class="btn-row"><button type="button" class="btn btn-primary" onclick="goLeft('review','','finishBtn')">Review &amp; sign</button></div>`}</div>`;
+  box.classList.remove('hidden');
+}
+function closeLeft(){ const b = document.getElementById('leftBox'); if (b) b.remove(); }
+function goLeft(view, roomId, anchor){
+  closeLeft();
+  if (view === 'review' && state.view !== 'review') { goToReview(); } else if (view === 'details' && state.view !== 'details') { goToDetails(); }
+  else { state.view = view; if (roomId) state.activeRoomId = roomId; render(); }
+  setTimeout(() => { const el = anchor && document.getElementById(anchor); if (!el) return window.scrollTo({ top: 0, behavior: 'smooth' });
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('left-spot'); void el.offsetWidth; el.classList.add('left-spot'); setTimeout(() => el.classList.remove('left-spot'), 3500); }, 80);
 }
 function renderInner(app){
   try {
