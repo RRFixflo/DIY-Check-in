@@ -1020,6 +1020,50 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
     finally { finishReminding = false; }
   }
   setTimeout(() => finishReminderSweep().catch(() => {}), 3 * 60 * 1000).unref();
+  // "Your report is complete: pay to get it" (the owner: "when a report is complete, email them to say their report
+  // is complete and they should make payment"). A finished report stored as not paid yet (the phone's locked copy, or
+  // one made from the backup) emails the person who did it, 5 minutes after it arrives: what's in it and the link back
+  // to it (/continue/<backup key>, which opens the finished report and its Pay £29.99 button; /buy when there is no
+  // backup). One reminder 2 days later if still unpaid; nothing once it's paid or marked complete. Never the owner's.
+  let payNudging = false;
+  async function payNudgeSweep(){
+    if (payNudging || !RESEND_API_KEY || !REPORT_FROM_EMAIL || !PUBLIC_URL) return; payNudging = true;
+    try {
+      const now = Date.now(), base = PUBLIC_URL.replace(/\/+$/, '');
+      for (const r0 of listReports()) {
+        if (!notPaid(r0) || r0.source === 'uploaded' || (r0.paidWith && /admin/i.test(r0.paidWith))) continue;
+        const got = Date.parse(r0.receivedAt || r0.storedAt || 0) || 0;
+        if (!got || now - got < 5 * 60000 || now - got > 14 * 864e5) continue;
+        const sent = r0.payNudges || 0, last = Date.parse(r0.payNudgedAt || 0) || 0;
+        if (sent >= 2 || (sent === 1 && now - last < 2 * 864e5)) continue;
+        const b = drafts.all().find(({ s }) => isBackupOf(s, r0));
+        if (b && (b.s._byOwner || b.s.ownerEdit)) continue;
+        const to = [r0.copyEmail, b && (b.s.meta || {}).copyEmail].map(e => String(e || '').trim().toLowerCase()).find(e => EMAIL_RE.test(e));
+        if (!to) continue;
+        const type = String(r0.inspectionType || 'check-in').toLowerCase(), link = b ? base + '/continue/' + b.key : base + '/buy';
+        const name = String(r0.inspectorName || r0.signedBy || '').trim().split(' ')[0];
+        const text = [name ? 'Hi ' + name + ',' : 'Hi,', '',
+          sent ? 'A reminder: your ' + type + ' report for ' + (r0.address || 'the property') + ' is finished and waiting for you.' : 'Good news: your ' + type + ' report for ' + (r0.address || 'the property') + ' is complete.',
+          (r0.rooms ? r0.rooms + ' rooms and ' + r0.photos + ' photos, every one dated and time-stamped' : 'Every photo is dated and time-stamped') + (r0.signedBy ? ', signed by ' + r0.signedBy : '') + '.', '',
+          'To download the PDF, get it emailed to you and send it to the other party to check and sign, pay £29.99 (one payment, no subscription):', link, '',
+          b ? 'Tap the link and choose Pay £29.99. Your report is saved and opens where you left it.' : 'Open DIY Inventory on the phone you did the report on and choose Pay £29.99 on the finished report (or pay at the link above in that same browser).', '',
+          'Questions? Just reply to this email.', '', 'DIY Inventory'].join('\n');
+        try {
+          const resp = await fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(20000),
+            headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({ from: REPORT_FROM_EMAIL, to: [to], subject: (sent ? 'Reminder: y' : 'Y') + 'our ' + type + ' report is complete: ' + clip(r0.address || 'your property', 100), text }, REPORT_TO_EMAIL ? { reply_to: REPORT_TO_EMAIL } : {})) });
+          if (!resp.ok) { console.error('payment email failed: HTTP ' + resp.status, (await resp.text().catch(() => '')).slice(0, 200)); continue; }
+        } catch (e) { console.error('payment email failed:', e.message); continue; }
+        const r = readMeta(r0.id); if (!r) continue;
+        r.payNudges = sent + 1; r.payNudgedAt = new Date().toISOString(); r.payNudgeTo = to;
+        fs.writeFileSync(path.join(REPORTS_DIR, r.id + '.json'), JSON.stringify(r, null, 2));
+        console.log('payment email ' + r.payNudges + ' sent: ' + r.id + ' → ' + to);
+      }
+    } catch (e) { console.error('payment email sweep failed:', e.message); }
+    finally { payNudging = false; }
+  }
+  setTimeout(() => payNudgeSweep().catch(() => {}), +process.env.PAY_NUDGE_DELAY_MS || 4 * 60 * 1000).unref();   // the env var is for tests
+  setInterval(() => payNudgeSweep().catch(() => {}), 10 * 60 * 1000).unref();
   setInterval(() => finishReminderSweep().catch(() => {}), 3 * 3600 * 1000).unref();
 
   // A finished report being edited (on the phone, or by the owner from /admin) is kept up to date by itself: about a
@@ -1734,7 +1778,7 @@ ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
       <tr data-q="${esc((r.address + ' ' + r.ref + ' ' + r.inspectorName + ' ' + r.inspectionType).toLowerCase())}">
         <td>${esc(new Date(r.receivedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }))}</td>
         <td><strong>${esc(r.address || '—')}</strong><div class="sub">${esc([r.inspectionType, r.ref, r.basedOnRef ? 'compared with ' + r.basedOnRef : '', r.source === 'uploaded' ? 'added from a PDF' : '', r.source === 'backup' ? 'made from the online backup (the phone’s PDF didn’t arrive)' + (r.backupMissingPhotos ? ', ' + r.backupMissingPhotos + ' photos missing' : '') : ''].filter(Boolean).join(' · '))}</div>${r.origin ? Origin.html(r.origin, esc) : ''}</td>
-        <td>${esc(r.signedBy || r.inspectorName || '—')}<div class="sub">${r.source === 'uploaded' ? '' : r.sentAt ? '<span class="pill sent">Sent ' + esc(new Date(r.sentAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.emailedAt ? ' · emailed' : '') + '</span>' : '<span class="pill">Not sent by tenant yet</span>'}${r.unpaid ? ' <span class="pill wait">Not paid yet</span><div class="sub" style="color:#B54708">⚠ Its photo links and online page stay switched off until it’s paid. If you send it to them, press <b>Mark as complete</b> first, or every photo link says “Photo not found”.</div>' : ''}${r.paidWith ? ' <div class="sub">💳 ' + esc(r.paidWith) + '</div>' : ''}${r.agentName ? ' <span class="pill">via ' + esc(r.agentName) + '</span>' : ''}${r.tenantSignedAt ? ' <span class="pill sent">✍️ Signed by ' + esc(r.tenantSignedBy) + (r.tenantAgree === 'comments' ? ', with comments' : '') + '</span>' : ''}${sentLog(r)}${r.copiedFrom ? ' <div class="sub">📄 Copy of the ' + esc(r.copiedFromType || 'report') + ' ' + esc(r.copiedFromRef || '') + '</div>' : ''}${r.editedAt ? ' <div class="sub">✏️ Edited on the phone ' + esc(new Date(r.editedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.edits > 1 ? ' (' + r.edits + ' times)' : '') + (r.editedAfterSigning ? ' · after the tenant signed: their signed copy is the earlier version' : '') + '</div>' : ''}</div></td>
+        <td>${esc(r.signedBy || r.inspectorName || '—')}<div class="sub">${r.source === 'uploaded' ? '' : r.sentAt ? '<span class="pill sent">Sent ' + esc(new Date(r.sentAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.emailedAt ? ' · emailed' : '') + '</span>' : '<span class="pill">Not sent by tenant yet</span>'}${r.unpaid && r.payNudges ? ' <span class="pill">💌 Asked to pay ' + r.payNudges + '× · ' + esc(new Date(r.payNudgedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</span>' : ''}${r.unpaid ? ' <span class="pill wait">Not paid yet</span><div class="sub" style="color:#B54708">⚠ Its photo links and online page stay switched off until it’s paid. If you send it to them, press <b>Mark as complete</b> first, or every photo link says “Photo not found”.</div>' : ''}${r.paidWith ? ' <div class="sub">💳 ' + esc(r.paidWith) + '</div>' : ''}${r.agentName ? ' <span class="pill">via ' + esc(r.agentName) + '</span>' : ''}${r.tenantSignedAt ? ' <span class="pill sent">✍️ Signed by ' + esc(r.tenantSignedBy) + (r.tenantAgree === 'comments' ? ', with comments' : '') + '</span>' : ''}${sentLog(r)}${r.copiedFrom ? ' <div class="sub">📄 Copy of the ' + esc(r.copiedFromType || 'report') + ' ' + esc(r.copiedFromRef || '') + '</div>' : ''}${r.editedAt ? ' <div class="sub">✏️ Edited on the phone ' + esc(new Date(r.editedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.edits > 1 ? ' (' + r.edits + ' times)' : '') + (r.editedAfterSigning ? ' · after the tenant signed: their signed copy is the earlier version' : '') + '</div>' : ''}</div></td>
         <td class="num">${r.rooms ? r.rooms + ' rooms · ' + r.photos + ' photos' : '—'}<div class="sub">${(r.size / 1048576).toFixed(1)} MB</div>${(() => { const L = readAccess(r.id); if (!L.length) return ''; const dl = L.filter(x => /download|app_share/.test(x.what)).length; return `<div class="sub"><a href="/admin/reports/${r.id}/opened">👁 ${L.length - dl} view${L.length - dl === 1 ? '' : 's'} · ⬇ ${dl} download${dl === 1 ? '' : 's'}</a></div>`; })()}</td>
         <td class="actions"><div class="act">
           ${notPaid(r) || (!r.sentAt && r.source !== 'uploaded') ? `<form method="post" action="/admin/reports/${r.id}/complete" onsubmit="return confirm('Mark this report as complete${notPaid(r) ? ' and paid' : ''}? Its online link will work and any copies are emailed.')"><button class="btn primary">Mark as complete</button></form>` : ''}
