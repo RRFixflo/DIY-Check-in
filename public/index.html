@@ -565,6 +565,10 @@
   .btn:hover:not(:disabled) { background: var(--surface-2); }
   .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 10px 24px -10px rgba(27,46,75,.7); }
   .btn-primary:hover:not(:disabled) { background: var(--grad); filter: brightness(1.06); }
+  /* The pill .btn above sets a white background for every button, which hid .btn-accent's dark one and left its
+     near-white text on white ("Keys, meters & sign-off", seen 3 Dec 2026). The layout bot now checks text contrast. */
+  .btn-accent, .btn-accent:hover:not(:disabled) { background: var(--grad); color: #fff; box-shadow: 0 10px 24px -10px rgba(27,46,75,.7); }
+  .btn:disabled, .btn:disabled:hover { opacity: 1; color: #64748B; background: #EEF1F5; box-shadow: 0 0 0 1px var(--line-strong); }   /* greyed out, but still readable */
   .btn-sm { min-height: 42px; padding: 9px 16px; }
   .send-agent.is-sent, .send-agent.is-sent:disabled { background: var(--ok); box-shadow: 0 10px 24px -12px rgba(15,157,99,.7); }
   .check-row { border-color: transparent; background: var(--surface-2); }

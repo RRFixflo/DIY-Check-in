@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Layout check ("the layout bot"): opens the site's main pages and the admin at phone, tablet, laptop and desktop
 // widths and reports anything a person would see as broken: the page scrolling sideways, buttons or links cut off
-// by their box, table columns squeezed to a word wide, text overlapping. Run against a local server with test data:
+// by their box, table columns squeezed to a word wide, text overlapping, text too faint to read (contrast), and the
+// app's inner screens (rooms, last room, keys & meters, review) filled with a sample report. Run against a local server with test data:
 //   ADMIN_PASSWORD=x node tools/layout-check.js http://localhost:8080 [--admin x] [--out report.json]
 // Exits 1 when it finds problems. Screenshots of each problem go to tools/layout-shots/ (not committed).
 const { chromium } = require('playwright');
@@ -12,6 +13,19 @@ const adminPw = arg('--admin') || process.env.ADMIN_PASSWORD || '';
 const WIDTHS = [360, 390, 768, 1024, 1280, 1440];
 const PUBLIC = ['/', '/how-it-works', '/pricing', '/faq', '/contact', '/privacy', '/buy', '/my-report', '/agents', '/inventory-companies',
   '/landlords', '/certificates', '/property-report', '/guides', '/checklists', '/inventory-template', '/inventory-clerk', '/floor-plan', '/us', '/inventory-for-self-managing-landlords', '/feedback', '/reviews', '/app'];
+// The app's inner screens (the owner, 3 Dec 2026: "Keys, meters & sign-off" was white on white on the last room):
+// /app is filled with a sample report in the page itself, then each screen is checked like any page.
+const APP = ['/app?bot=rooms', '/app?bot=lastroom', '/app?bot=details', '/app?bot=review'];
+function seedApp(which){
+  if (typeof defaultState !== 'function') return;
+  const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const s = defaultState(); s.meta.address = '12 Sample Road, London E1 1AA'; s.meta.inspectionType = 'Check-In'; s.meta.inspectorName = 'Sam Sample'; s.meta.copyEmail = 'sam@example.com';
+  s.rooms = [makeRoom('Living room', 'living'), makeRoom('Bedroom 1', 'bedroom')];
+  s.rooms[0].items.forEach((it, i) => { it.photos = [{ id: 'b' + i, dataUrl: px, ts: Date.now(), aiCheck: { status: 'ok' } }]; it.condition = 'good'; });
+  s.view = which === 'details' ? 'details' : which === 'review' ? 'review' : 'capture';
+  s.activeRoomId = (which === 'lastroom' ? s.rooms[1] : s.rooms[0]).id;
+  window.state = s; try { state = s; } catch (e) {} render();
+}
 const ADMIN = ['/admin', '/admin#reports', '/admin#sales', '/admin#enquiries', '/admin#progress', '/admin#landlords', '/admin#access', '/admin/analytics'];
 const shots = path.join(__dirname, 'layout-shots'); fs.mkdirSync(shots, { recursive: true });
 
@@ -31,7 +45,8 @@ function inspect(){
       if (r.right > q.right + 2 || r.left < q.left - 2) { out.push({ kind: 'cut off', detail: name(el) + ' inside ' + name(p) }); }
       break;
     }
-    if (r.right > W + 2 && !el.closest('[style*="-9999"]')) out.push({ kind: 'off screen', detail: name(el) });
+    const inScroller = (() => { for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; return false; })();   // a row you swipe sideways (room tabs)
+    if (r.right > W + 2 && !inScroller && !el.closest('[style*="-9999"]')) out.push({ kind: 'off screen', detail: name(el) });
   });
   // A box that hides overflow while real content (text, links, buttons, cells) sticks out of it: that part can't be seen
   // (the /admin Reports table, 16 Nov). Decorative layers (background glows, empty shapes) are clipped on purpose and ignored.
@@ -42,6 +57,22 @@ function inspect(){
       if (bad) break; if (!vis(d) || !(d.innerText || d.value || '').trim() || d.closest('details:not([open]) > :not(summary)')) continue;
       const r = d.getBoundingClientRect(); if (r.right > box.right + 4 && r.left < box.right - 1 + 9999) bad = d; }
     if (bad && !/(marquee|track|ticker|carousel)/i.test(el.className + ' ' + (bad.parentElement ? bad.parentElement.className : ''))) out.push({ kind: 'content cut off', detail: name(bad) + ' runs past the edge of ' + name(el) }); });
+  // Text you can't read: a button, link or label whose text is too close in colour to what's behind it (white text on
+  // a white button, 3 Dec 2026). Colours are blended with any see-through layers and faded parents (opacity); a
+  // background that is a picture or a gradient is skipped (it can't be measured as one colour).
+  const rgb = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null; const v = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+  const lum = c => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat([1]);
+  const backOf = el => { const layers = []; for (let p = el; p; p = p.parentElement) { const st = getComputedStyle(p); if (st.backgroundImage && st.backgroundImage !== 'none') return null; const c = rgb(st.backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } }
+    let bg = [255, 255, 255, 1]; for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg); return bg; };
+  document.querySelectorAll('button, a.btn, .btn, summary, label, nav a').forEach(el => {
+    if (!vis(el) || el.closest('[aria-hidden="true"], .hp, details:not([open]) > :not(summary)') || el.tabIndex < 0) return;
+    const t = (el.innerText || '').trim(); if (t.length < 2) return;
+    const st = getComputedStyle(el), fg = rgb(st.color), bg = backOf(el); if (!fg || !bg) return;
+    let op = 1; for (let p = el; p; p = p.parentElement) op *= parseFloat(getComputedStyle(p).opacity) || 1;
+    const text = over([fg[0], fg[1], fg[2], fg[3] * op], bg), a = lum(text), b = lum(bg), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    if (ratio < 2.5) out.push({ kind: 'text hard to read', detail: name(el) + ' (contrast ' + ratio.toFixed(1) + ':1)' });
+  });
   // Table cells squeezed so text breaks a word per line.
   document.querySelectorAll('td, th').forEach(td => {
     if (!vis(td)) return; const r = td.getBoundingClientRect(), t = (td.innerText || '').trim();
@@ -65,9 +96,11 @@ function inspect(){
     const ctx = await browser.newContext({ viewport: { width: w, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce', extraHTTPHeaders: { 'X-Layout-Check': '1' } });
     const page = await ctx.newPage();
     if (adminPw) await page.request.post(base + '/admin/login', { form: { password: adminPw }, headers: { Origin: base } }).catch(() => {});
-    for (const p of PUBLIC.concat(adminPw ? ADMIN : [])) {
+    for (const p of PUBLIC.concat(APP, adminPw ? ADMIN : []).filter(x => !arg('--only') || x.includes(arg('--only')))) {   // --only /app checks just those
       try {
-        await page.goto(base + p, { waitUntil: 'load', timeout: 30000 });
+        const bot = (/[?&]bot=(\w+)/.exec(p) || [])[1];
+        await page.goto(base + (bot ? '/app' : p), { waitUntil: 'load', timeout: 30000 });
+        if (bot) { await page.waitForTimeout(800); await page.evaluate(seedApp, bot); }
         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});   // pages with a Turnstile widget never go fully idle
         await page.waitForTimeout(400);
         const probs = await page.evaluate(inspect);
@@ -82,7 +115,7 @@ function inspect(){
   }
   await browser.close();
   const out = arg('--out'); if (out) fs.writeFileSync(out, JSON.stringify(found, null, 2));
-  if (!found.length) { console.log('Layout check: no problems on ' + (PUBLIC.length + (adminPw ? ADMIN.length : 0)) + ' pages at ' + WIDTHS.join(', ') + 'px.'); return; }
+  if (!found.length) { console.log('Layout check: no problems on ' + (PUBLIC.length + APP.length + (adminPw ? ADMIN.length : 0)) + ' pages at ' + WIDTHS.join(', ') + 'px.'); return; }
   found.forEach(f => { console.log('\n' + f.page + ' at ' + f.width + 'px' + (f.screenshot ? ' (' + f.screenshot + ')' : '')); f.problems.forEach(x => console.log('  - ' + x.kind + ': ' + x.detail)); });
   console.log('\nLayout check: ' + found.length + ' page/width combinations with problems.'); process.exitCode = 1;
 })();
