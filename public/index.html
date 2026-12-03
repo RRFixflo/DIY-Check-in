@@ -677,9 +677,43 @@
   .item-thumb.just-moved { box-shadow: 0 0 0 3px #F59E0B; }
   .item-thumb.just-moved::before { content: 'Moved'; position: absolute; top: 3px; left: 3px; z-index: 2; padding: 1px 6px; border-radius: 999px; background: #F59E0B; color: #111; font: 700 10px/1.5 sans-serif; }
   .item-thumb.flash { animation: mvflash 1.2s ease 2; } @keyframes mvflash { 50% { transform: scale(1.08); } }
-  #leftBtn { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 11px 16px; border: 0; border-radius: 999px; background: #0F172A; color: #fff; font: 700 15px/1.2 inherit; box-shadow: 0 10px 26px -10px rgba(0,0,0,.55); cursor: pointer; }
-  #leftBtn span { min-width: 24px; padding: 2px 7px; border-radius: 999px; background: #F59E0B; color: #111; font-size: 13px; text-align: center; }
-  body:has(#leftBtn) #app { padding-bottom: 84px; }   /* so the button never sits over the last buttons on the page */
+  #leftBtn { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); z-index: 900; display: flex; gap: 8px; max-width: 640px; margin: 0 auto; }
+  #leftBtn button { border: 0; cursor: pointer; font-family: inherit; box-shadow: 0 10px 26px -10px rgba(0,0,0,.55); }
+  #leftBtn .nx-go { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; gap: 0 10px; padding: 9px 16px; min-height: 58px; border-radius: 16px; background: #047857; color: #fff; }
+  #leftBtn .nx-go small { grid-column: 1; font-size: 12px; font-weight: 600; opacity: .9; text-transform: uppercase; letter-spacing: .06em; }
+  #leftBtn .nx-go b { grid-column: 1; font-size: 17px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .stepper { min-width: 0; }
+  @media (max-width: 480px) { .stepper li.current .t { display: none; } .appbar-inner { gap: 8px; padding: 10px 12px; } .stepper { gap: 4px; } .stepper li + li::before { width: 6px; } }
+  #leftBtn .nx-go i { grid-column: 2; grid-row: 1 / span 2; font-style: normal; font-size: 30px; line-height: 1; }
+  #leftBtn .nx-list { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 62px; border-radius: 16px; background: #0F172A; color: #fff; font-size: 18px; }
+  #leftBtn .nx-list span { min-width: 24px; padding: 1px 7px; border-radius: 999px; background: #F59E0B; color: #111; font-size: 13px; font-weight: 700; text-align: center; }
+  .cond-ask { margin-top: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
+  .cond-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .cond-pick .cp { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 11px 12px; min-height: 58px; border-radius: 12px; border: 2px solid #D5DCE6; background: #fff; color: #0F172A; text-align: left; font-family: inherit; cursor: pointer; }
+  .cond-pick .cp b { font-size: 16px; }
+  .cond-pick .cp span { font-size: 12.5px; color: #475569; line-height: 1.25; }
+  .cond-pick .cp.on { border-color: #0F172A; background: #0F172A; color: #fff; }
+  .cond-pick .cp.on span { color: #E2E8F0; }
+  .cond-pick .cp-poor.on { border-color: #B91C1C; background: #B91C1C; }
+  .cond-pick .cp-fair.on { border-color: #B45309; background: #B45309; }
+  .cond-pick .cp-new.on, .cond-pick .cp-good.on { border-color: #047857; background: #047857; }
+  .simple-toggle { margin: 14px 0 4px; font-size: 13.5px; color: var(--ink-soft); }
+  body.simple .item-title { font-size: 18px; }
+  body.simple .photo-tip { font-size: 14.5px; }
+  body.simple .add-item-photo { min-width: 76px; min-height: 76px; }
+  .help-btn span { display: inline !important; }
+  .help-btn b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #047857; color: #fff; font-size: 13px; }
+  .help-list { list-style: none; margin: 0 0 6px; padding: 0; }
+  .help-list li { border-bottom: 1px solid var(--line, #E5E9F0); }
+  .help-list li > button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; padding: 13px 2px; border: 0; background: none; color: var(--ink, #0F172A); font: 600 15.5px/1.3 inherit; text-align: left; cursor: pointer; }
+  .help-list li > button span { font-size: 22px; color: #64748B; }
+  .help-a { padding: 0 2px 13px; font-size: 14.5px; line-height: 1.5; color: var(--ink, #0F172A); }
+  .help-h { margin: 18px 0 4px; font-size: 17px; }
+  .help-f { display: block; margin-top: 10px; font-size: 14px; font-weight: 600; }
+  .help-f .input { display: block; width: 100%; margin-top: 4px; font-size: 16px; }
+  .help-err { margin-top: 10px; color: #B91C1C; font-size: 14px; font-weight: 600; }
+  .help-card { max-height: 88vh; overflow-y: auto; }
+  body:has(#leftBtn) #app { padding-bottom: 96px; }   /* so the button never sits over the last buttons on the page */
   body:has(#moveBar) #leftBtn, body:has(#fileAsk) #leftBtn, body:has(.camera:not(.hidden)) #leftBtn { display: none; }
   .left-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
   .left-list .left-h { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748B; margin: 12px 0 4px; }
@@ -759,6 +793,7 @@
   <div class="appbar-inner">
     <span class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h14V9"/><path d="m9.5 14.5 2 2 3.5-4"/></svg></span><span class="bt">DIY Inventory</span></span>
     <ol class="stepper" id="stepper"></ol>
+    <button type="button" class="restart-btn help-btn" id="helpBtn" onclick="openHelp()" aria-label="Need help?"><b>?</b><span>Help</span></button>
     <button type="button" class="restart-btn" id="restartBtn" onclick="startAgain()" title="Start again" aria-label="Start again" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>Start again</span></button>
   </div>
 </header>
@@ -849,6 +884,8 @@ const CONDITION_OPTIONS = [
   ['fair', 'Fair condition'],
   ['poor', 'Poor condition']
 ];
+// Big buttons instead of a drop-down: plain words for each condition (stored values and the report are unchanged).
+const CP_WORDS = { new: ['Like new', 'no marks at all'], good: ['Good', 'a few light marks'], fair: ['Worn', 'clear signs of use'], poor: ['Poor', 'damaged or broken'] };
 const CONDITION_HELP = {
   new:  'Newly built or refurbished. Fresh paintwork, new fixtures, appliances and floors, no usage marks.',
   good: 'Good overall condition with ordinary, minimal usage marks such as light scuffs or surface scratches.',
@@ -2359,7 +2396,12 @@ function itemDetailSummary(item){
   if ((item.conditionNote || '').trim()) bits.push('“' + item.conditionNote.trim() + '”');
   return bits.join(' · ');
 }
+// Simple view (on unless turned off on this phone): an item is just photo, tip and condition; notes, descriptions
+// and the other optional details are behind "Show more options" at the foot of each room.
+function simpleOn(){ try { return localStorage.getItem('diySimple') !== '0'; } catch (e) { return true; } }
+function toggleSimple(){ const on = !simpleOn(); try { localStorage.setItem('diySimple', on ? '1' : '0'); } catch (e) {} document.body.classList.toggle('simple', on); render(); }
 function itemExtrasHTML(room, item){
+  if (simpleOn() && !itemDetailSummary(item) && !openDetails.has(item.id)) return '';
   const open = openDetails.has(item.id), summary = itemDetailSummary(item);
   if (!open) return `<div class="details-toggle">${summary ? `<span class="details-summary">${escapeHtml(summary)}</span>` : ''}<button type="button" class="link-btn" onclick="toggleItemDetails('${item.id}')">${summary ? 'Edit details' : '+ Add details (optional)'}</button></div>`;
   return `<div class="details-toggle"><button type="button" class="link-btn" onclick="toggleItemDetails('${item.id}')">Hide details</button></div>
@@ -5285,11 +5327,8 @@ function itemCardHTML(room, item){
               </div>`;
             if (assessing) return `<div class="ai-verdict pending"><span class="verdict-text">Assessing the photo…</span><button type="button" class="btn-ghost verdict-redo" onclick="stopAssessing('${room.id}','${item.id}')">Choose it myself</button></div>`;
           }
-          return `<div class="cond-row">
-            <select class="select cond-select ${item.condition ? '' : 'unset'}" onchange="updateItemCondition('${room.id}','${item.id}', this.value)">
-              <option value="">Condition…</option>
-              ${CONDITION_OPTIONS.map(([v,l]) => `<option value="${v}" ${item.condition===v?'selected':''}>${l}</option>`).join('')}
-            </select>
+          return `<div class="cond-ask">${item.condition ? 'Condition' : 'What condition is it in? Tap one'}</div><div class="cond-pick" role="group" aria-label="Condition of the ${escapeHtml(item.label)}">
+            ${CONDITION_OPTIONS.map(([v]) => `<button type="button" class="cp cp-${v}${item.condition === v ? ' on' : ''}" aria-pressed="${item.condition === v}" onclick="updateItemCondition('${room.id}','${item.id}','${v}')"><b>${CP_WORDS[v][0]}</b><span>${CP_WORDS[v][1]}</span></button>`).join('')}
           </div>
           ${item.condition ? `<div class="cond-help">${escapeHtml(CONDITION_HELP[item.condition] || '')}</div>` : ''}`;
         })()}
@@ -5383,6 +5422,8 @@ function renderCapture(){
           <input class="input" id="addItemInput_${room.id}" type="text" placeholder="Add another item to check, e.g. 'En-suite shower'" onkeydown="if(event.key==='Enter'){event.preventDefault(); addChecklistItem('${room.id}');}">
           <button type="button" class="btn btn-sm" onclick="addChecklistItem('${room.id}')">Add item</button>
         </div>
+
+        <div class="simple-toggle">${simpleOn() ? 'Simple view: just photos and condition. <button type="button" class="link-btn" onclick="toggleSimple()">Show more options (notes, descriptions)</button>' : '<button type="button" class="link-btn" onclick="toggleSimple()">Switch to the simple view</button>'}</div>
 
         <div class="extra-section" id="extra-${room.id}">
           <span class="sec-label">Additional photos</span>
@@ -5779,6 +5820,7 @@ function renderDone(){
 /* ============================= render dispatcher ============================= */
 function render(){
   const app = document.getElementById('app');
+  document.body.classList.toggle('simple', simpleOn());
   try { renderStepper(); renderInner(app); } finally { usPage(); try { updateLeftBtn(); } catch (e) {} }
   try { updateHandoff(); } catch (e) {}
 }
@@ -5788,28 +5830,54 @@ function render(){
 // and review screens until everything is done; the review screen's "Before finishing" line opens the same list.
 function whatsLeft(){
   const L = [], go = (view, roomId, anchor) => `goLeft('${view}','${roomId || ''}','${anchor || ''}')`;
-  if (!hasExteriorPhoto()) L.push({ t: 'Take a photo of the front of the property', go: go('capture', (state.rooms[0] || {}).id, 'exteriorCard') });
+  if (!hasExteriorPhoto()) L.push({ t: 'Take a photo of the front of the property', s: 'Photograph the front of the property', cam: { kind: 'exterior' }, go: go('capture', (state.rooms[0] || {}).id, 'exteriorCard') });
   state.rooms.forEach(r => {
     activeItems(r).forEach(i => {
-      if (!(i.photos || []).length) L.push({ room: r.name, t: 'Photograph the ' + i.label + (i.mandatory ? '' : ', or tap “Not in this property”'), go: go('capture', r.id, 'item-' + i.id) });
-      else if (!i.condition && !(i.photos || []).some(aiPending)) L.push({ room: r.name, t: 'Choose the condition of the ' + i.label, go: go('capture', r.id, 'item-' + i.id) });
+      if (!(i.photos || []).length) L.push({ room: r.name, roomId: r.id, s: 'Photograph the ' + i.label, cam: { roomId: r.id, itemId: i.id }, t: 'Photograph the ' + i.label + (i.mandatory ? '' : ', or tap “Not in this property”'), go: go('capture', r.id, 'item-' + i.id) });
+      else if (!i.condition && !(i.photos || []).some(aiPending)) L.push({ room: r.name, roomId: r.id, s: 'Choose the condition of the ' + i.label, t: 'Choose the condition of the ' + i.label, go: go('capture', r.id, 'item-' + i.id) });
     });
     const short = roomRequiredTotal(r) - roomTotalPhotos(r), missingItems = roomMissingItems(r).length;
-    if (short > missingItems) L.push({ room: r.name, t: (short - missingItems) + ' more photo' + (short - missingItems === 1 ? '' : 's') + ' of the room (general views) to reach ' + roomRequiredTotal(r), go: go('capture', r.id, 'extra-' + r.id) });
-    if (!roomConditionComplete(r)) L.push({ room: r.name, t: (r.condition || {}).hasDamage && !(r.condition.damageNotes || '').trim() ? 'Describe the damage in the room condition' : 'Choose how clean the room is (room condition)', go: go('capture', r.id, 'cond-' + r.id) });
+    if (short > missingItems) L.push({ room: r.name, roomId: r.id, s: 'Take ' + (short - missingItems) + ' more photo' + (short - missingItems === 1 ? '' : 's') + ' of the ' + r.name, cam: { roomId: r.id, itemId: null }, t: (short - missingItems) + ' more photo' + (short - missingItems === 1 ? '' : 's') + ' of the room (general views) to reach ' + roomRequiredTotal(r), go: go('capture', r.id, 'extra-' + r.id) });
+    if (!roomConditionComplete(r)) L.push({ room: r.name, roomId: r.id, s: 'Room condition: ' + r.name, t: (r.condition || {}).hasDamage && !(r.condition.damageNotes || '').trim() ? 'Describe the damage in the room condition' : 'Choose how clean the room is (room condition)', go: go('capture', r.id, 'cond-' + r.id) });
   });
-  detailsMissing().forEach(m => L.push({ room: 'Keys & meters', t: 'Add ' + m, go: go('details') }));
-  if (!state.declarationAccepted) L.push({ room: 'Review & sign', t: 'Confirm the declaration', go: go('review', '', 'declarationCheck') });
-  if (!state.signatureDataUrl) L.push({ room: 'Review & sign', t: 'Sign with your finger', go: go('review', '', 'sigCanvas') });
-  if (!state.ownerEdit && !validEmail(state.meta.copyEmail)) L.push({ room: 'Review & sign', t: 'Add your email, so the report can be sent to you', go: go('review', '', 'copyEmailInput') });
+  detailsMissing().forEach(m => L.push({ room: 'Keys & meters', s: 'Add ' + m, t: 'Add ' + m, go: go('details') }));
+  if (!state.declarationAccepted) L.push({ room: 'Review & sign', s: 'Confirm the declaration', t: 'Confirm the declaration', go: go('review', '', 'declarationCheck') });
+  if (!state.signatureDataUrl) L.push({ room: 'Review & sign', s: 'Sign with your finger', t: 'Sign with your finger', go: go('review', '', 'sigCanvas') });
+  if (!state.ownerEdit && !validEmail(state.meta.copyEmail)) L.push({ room: 'Review & sign', s: 'Add your email', t: 'Add your email, so the report can be sent to you', go: go('review', '', 'copyEmailInput') });
   return L;
 }
 function updateLeftBtn(){
   let b = document.getElementById('leftBtn');
-  const on = ['capture', 'details', 'review'].includes(state.view) && !state.finalizedAt, n = on ? whatsLeft().length : 0;
-  if (!n) { if (b) b.remove(); return; }
-  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'leftBtn'; b.onclick = openLeft; document.body.appendChild(b); }
-  b.innerHTML = '📋 What’s left <span>' + n + '</span>';
+  const on = ['capture', 'details', 'review'].includes(state.view) && !state.finalizedAt, L = on ? whatsLeft() : [], n = L.length;
+  const nx = on ? nextStepOf(L) : null;
+  if (!nx) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'leftBtn'; document.body.appendChild(b); }
+  b.innerHTML = `<button type="button" class="nx-go" onclick="nextStep()"><small>Next</small><b>${escapeHtml(nx.s || nx.t)}</b><i>›</i></button>`
+    + (n ? `<button type="button" class="nx-list" onclick="openLeft()" aria-label="What’s left: ${n}">📋<span>${n}</span></button>` : '');
+}
+// The Next button (for people who aren't confident with phones): always the one next thing to do, in walk-round
+// order. The front of the property first, then what's left in the room on screen, then the first thing anywhere;
+// a photo still to take opens the camera on that item. With nothing left, it goes to Review & sign.
+function nextStepOf(L){
+  L = L || whatsLeft();
+  if (!L.length) return state.view === 'review' ? null : { s: 'Review & sign', fin: true };
+  if (L[0].cam && L[0].cam.kind === 'exterior') return L[0];
+  if (state.view === 'capture') { const here = L.find(x => x.roomId && x.roomId === state.activeRoomId); if (here) return here; }
+  return L[0];
+}
+function nextStep(){
+  const x = nextStepOf(); if (!x) return;
+  if (x.fin) return goLeft('review', '', 'finishBtn');
+  if (x.cam) {
+    if (x.cam.kind === 'exterior') { goLeft('capture', (state.rooms[0] || {}).id, 'exteriorCard'); return setTimeout(triggerExteriorFileInput, 150); }
+    const room = state.rooms.find(r => r.id === x.cam.roomId);
+    if (room && exteriorFirst()) {
+      goLeft('capture', room.id, x.cam.itemId ? 'item-' + x.cam.itemId : 'extra-' + room.id);
+      const t = roomTargets(room), i = t.findIndex(o => o.itemId === x.cam.itemId);
+      return setTimeout(() => openPhotoTargets(t, i < 0 ? t.length - 1 : i), 150);
+    }
+  }
+  try { new Function(x.go)(); } catch (e) { console.error(e); }
 }
 function openLeft(){
   const L = whatsLeft(); let box = document.getElementById('leftBox');
@@ -5819,6 +5887,55 @@ function openLeft(){
     ${L.length ? `<p class="type-note" style="margin-top:0">Tap one to go straight to it.</p><ul class="left-list">${L.map(x => { const h = x.room && x.room !== last ? `<li class="left-h">${escapeHtml(x.room)}</li>` : ''; last = x.room; return h + `<li><button type="button" onclick="${x.go}">${escapeHtml(x.t)}<span>›</span></button></li>`; }).join('')}</ul>`
       : `<p>Everything is done. Go to <b>Review &amp; sign</b> and tap Finish.</p><div class="btn-row"><button type="button" class="btn btn-primary" onclick="goLeft('review','','finishBtn')">Review &amp; sign</button></div>`}</div>`;
   box.classList.remove('hidden');
+}
+// Need help? (for people who aren't confident with phones): quick answers that do the thing for them, then a
+// message we answer by email (email only: no phone or WhatsApp, the owner's choice). The message carries the report's
+// address, where they are and what's left, and goes to /admin → Messages with a link to their report in progress.
+const HELP = [
+  ['next', 'What do I do next?', ''],
+  ['left', 'I can’t finish the report', ''],
+  ['nothere', 'Something isn’t in the property', 'Tap <b>Not in this property</b> on that item (or under the camera’s button). It’s left out of the report. A room that isn’t there has <b>Not at this property? Remove room</b> at the top.'],
+  ['wrong', 'A photo is under the wrong item', 'Tap <b>⇄ Move</b> under the photo and choose where it belongs. You can tick several photos and move them together, and <b>Undo</b> puts them back.'],
+  ['camera', 'The camera won’t open', 'Your phone asked whether this page may use the camera. If you said no, allow it in your browser’s settings for this site and reload. Or tap <b>Choose from gallery</b> and use photos taken with your phone’s own camera: they get the date and time added.'],
+  ['lose', 'Will I lose what I’ve done?', 'No. Everything is saved as you go, on this phone and online. If you close the page, open it again and you’ll be back where you were.']
+];
+function openHelp(){
+  let box = document.getElementById('helpBox');
+  if (!box) { box = document.createElement('div'); box.id = 'helpBox'; box.className = 'example-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.onclick = e => { if (e.target === box) closeHelp(); }; document.body.appendChild(box); }
+  const m = (state && state.meta) || {};
+  box.innerHTML = `<div class="example-card help-card"><div class="example-head"><strong>Need help?</strong><button type="button" class="btn-ghost" onclick="closeHelp()" aria-label="Close">✕</button></div>
+    <ul class="help-list">${HELP.map(([k, q, a]) => `<li><button type="button" onclick="helpAnswer('${k}')">${q}<span>›</span></button>${a ? `<div class="help-a" id="help-${k}" hidden>${a}</div>` : ''}</li>`).join('')}</ul>
+    <h3 class="help-h">Still stuck? Email us</h3>
+    <p class="type-note" style="margin-top:0">Tell us what’s wrong and we’ll email you back. We can see your report, so you don’t need to explain where you are.</p>
+    <label class="help-f">Your name<input class="input" id="helpName" autocomplete="name" value="${escapeHtml(m.inspectorName || '')}"></label>
+    <label class="help-f">Your email<input class="input" id="helpEmail" type="email" autocomplete="email" value="${escapeHtml(m.copyEmail || '')}"></label>
+    <label class="help-f">What’s the problem?<textarea class="input" id="helpMsg" rows="4" placeholder="e.g. I can’t find where to add the gas meter"></textarea></label>
+    <div class="help-err" id="helpErr" hidden></div>
+    <div class="btn-row"><button type="button" class="btn btn-primary" id="helpSend" onclick="sendHelp()">Send</button></div></div>`;
+}
+function closeHelp(){ const b = document.getElementById('helpBox'); if (b) b.remove(); }
+function helpAnswer(k){
+  if (k === 'next') { closeHelp(); if (state.view === 'setup' || state.view === 'done' || !nextStepOf()) return notice(state.view === 'setup' ? 'Fill in the address and your details, then tap the button at the bottom to start.' : 'Everything is done.'); return nextStep(); }
+  if (k === 'left') { closeHelp(); return openLeft(); }
+  const a = document.getElementById('help-' + k); if (a) a.hidden = !a.hidden;
+}
+async function sendHelp(){
+  const v = id => (document.getElementById(id) || {}).value || '', err = document.getElementById('helpErr'), btn = document.getElementById('helpSend');
+  const show = t => { err.textContent = t; err.hidden = false; };
+  const name = v('helpName').trim(), email = v('helpEmail').trim(), message = v('helpMsg').trim();
+  if (!name) return show('Please add your name.');
+  if (!validEmail(email)) return show('Please add your email, so we can reply.');
+  if (!message) return show('Please say what the problem is.');
+  btn.disabled = true; btn.textContent = 'Sending…'; err.hidden = true;
+  let left = []; try { left = (state.rooms && state.rooms.length ? whatsLeft() : []).slice(0, 12).map(x => (x.room ? x.room + ': ' : '') + x.t); } catch (e) {}
+  try {
+    const r = await fetch('/api/help', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, message,
+      draftKey: (state && state.draftKey) || '', address: (state && state.meta && state.meta.address) || '', type: (state && state.meta && state.meta.inspectionType) || '', view: state.view, left, visit: typeof visitInfo === 'function' ? visitInfo() : null }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || 'It didn’t send. Please try again.');
+    if (state.meta && !state.meta.copyEmail) { state.meta.copyEmail = email; persist(); }
+    document.querySelector('#helpBox .help-card').innerHTML = `<div class="example-head"><strong>Sent</strong><button type="button" class="btn-ghost" onclick="closeHelp()" aria-label="Close">✕</button></div><p>Thanks, ${escapeHtml(name.split(' ')[0])}. We’ll email you at <b>${escapeHtml(email)}</b>. Everything you’ve done is saved, so you can close this and carry on, or come back later.</p><div class="btn-row"><button type="button" class="btn btn-primary" onclick="closeHelp()">OK</button></div>`;
+  } catch (e) { btn.disabled = false; btn.textContent = 'Send'; show(e.message); }
 }
 function closeLeft(){ const b = document.getElementById('leftBox'); if (b) b.remove(); }
 function goLeft(view, roomId, anchor){

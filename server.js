@@ -495,6 +495,19 @@ seoOverride = seoAuto.override;
 require('./marketing').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml, aiEnabled: !!anthropic,
   ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extractJson, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
 
+// Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
+// hour, ntfy) with the report's address, the screen they're on, what's left and a link to their backup on /admin.
+app.post('/api/help', express.json({ limit: '32kb' }), (req, res) => {
+  const b = req.body || {}, c = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  const key = /^[a-f0-9]{32}$/.test(String(b.draftKey || '')) ? b.draftKey : '';
+  const left = Array.isArray(b.left) ? b.left.slice(0, 12).map(x => '· ' + c(x, 160)).filter(x => x.length > 2) : [];
+  const ctx = [b.address ? 'Report: ' + c(b.type, 40) + ' ' + c(b.address, 200) : '', b.view ? 'On the screen: ' + c(b.view, 20) : '',
+    left.length ? 'Still to do:\n' + left.join('\n') : '', key ? 'Their report in progress: ' + (PUBLIC_BASE || '') + '/admin/drafts/' + key : ''].filter(Boolean).join('\n');
+  const r = reports.saveMessage(req, { name: b.name, email: b.email, topic: 'Help from the app', message: c(b.message, 2000) + (ctx ? '\n\n— — —\n' + ctx : ''), src_visit: b.visit ? JSON.stringify(b.visit) : '' });
+  if (!r.ok) return res.status(r.status || 400).json({ ok: false, error: r.error });
+  res.json({ ok: true });
+});
+
 app.post('/contact', express.urlencoded({ extended: false, limit: '16kb' }), (req, res) => {
   const r = reports.saveMessage(req, req.body || {});
   if (r.ok) return res.redirect(303, '/contact?sent=1');
