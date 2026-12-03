@@ -1137,6 +1137,83 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
       }
     } finally { uprightBusy = false; }
   }
+  // The photo-sorting bot (the owner: "make a bot check this for everyone"). The app files photos itself while a report
+  // is being done (it owns that copy: anything the server changed would be overwritten by the phone's next save), so
+  // the bot takes finished reports: once a backup has been finished and quiet for 30 minutes, the photos the app never
+  // checked are shown to the AI with each room's checklist (sort-ai.js, 8 at a time), the ones it is sure are filed
+  // under the wrong item are moved in the backup, and the stored report is rebuilt in place with the app's own design
+  // (same id, link and payment; a tenant's signed copy stays the version they signed). The moves are listed on /admin
+  // with Undo. Each backup is checked once (_aiSortAt); an API error pauses the bot for 10 minutes.
+  const sortAi = require('./sort-ai');
+  async function rebuildStored(r, key, s){
+    const s2 = Object.assign({}, s, { declarationAccepted: true, photoKey: r.photoKey || s.photoKey, finalizedAt: s.finalizedAt || r.finalizedAt });
+    const { pdf, photos, photoFile } = await drafts.buildFor(key, s2);
+    fs.writeFileSync(path.join(REPORTS_DIR, r.id + '.pdf'), pdf);
+    const dir = photoDir(r.id);
+    try { fs.readdirSync(dir).forEach(f => { if (/^\d+\.jpg$/.test(f)) fs.unlinkSync(path.join(dir, f)); }); fs.writeFileSync(path.join(dir, 'index.json'), '{}'); } catch (e) {}
+    attachBackupPhotos(r.id, s2.photoKey, photos, photoFile);
+    return pdf.length;
+  }
+  let sortBotBusy = false, sortBotPause = 0;
+  async function aiSortSweep(){
+    if (sortBotBusy || !sortAi.enabled() || Date.now() < sortBotPause) return; sortBotBusy = true;
+    let done = 0;
+    try {
+      for (const { key, s } of drafts.all()) {
+        if (done >= 2) break;
+        if (s._aiSortAt || !s.finalizedAt || s.editOf || s.ownerEdit || s._byOwner) continue;
+        const saved = Date.parse(s._savedAt || 0) || 0;
+        if (!saved || Date.now() - saved < 30 * 60000 || Date.now() - saved > 30 * 864e5) continue;
+        const r = listReports().find(x => isBackupOf(s, x));
+        if (!r || r.source === 'uploaded') continue;
+        done++;
+        const rooms = JSON.parse(JSON.stringify(s.rooms || [])), before = JSON.parse(JSON.stringify(s.rooms || [])), moves = [];
+        try {
+          for (const room of rooms) {
+            const todo = sortAi.unchecked(room); if (!todo.length) continue;
+            const labels = (room.items || []).filter(i => !i.notApplicable).map(i => i.label), answers = [];
+            for (let k = 0; k < todo.length; k += 8) {
+              const batch = todo.slice(k, k + 8).map(x => ({ x, f: drafts.photoFileOf(key, x.id) })).filter(y => y.f && fs.existsSync(y.f));
+              if (!batch.length) continue;
+              const ans = await sortAi.itemsFor(room.name, labels, batch.map(y => fs.readFileSync(y.f)));
+              batch.forEach((y, n) => { if (ans[n]) answers.push({ id: y.x.id, item: ans[n].item, confidence: ans[n].confidence }); });
+            }
+            moves.push(...sortAi.applyMoves(room, answers));   // the whole room at once, so the "too many moves" check sees all of it
+          }
+        } catch (e) { console.error('photo sorting bot: AI error, pausing 10 minutes:', e.message); sortBotPause = Date.now() + 10 * 60000; break; }
+        drafts.saveState(key, Object.assign({ rooms, _aiSortAt: new Date().toISOString(), _aiSorted: moves }, moves.length ? { _aiSortBefore: before } : {}));
+        if (!moves.length) continue;
+        try {
+          const size = await rebuildStored(r, key, Object.assign({}, s, { rooms }));
+          const m = readMeta(r.id); m.size = size; m.aiSorted = moves; m.aiSortedAt = new Date().toISOString(); delete m.aiSortUndoneAt;
+          fs.writeFileSync(path.join(REPORTS_DIR, r.id + '.json'), JSON.stringify(m, null, 2));
+          console.log('photo sorting bot: ' + moves.length + ' photo(s) re-filed and report rebuilt: ' + r.id + ' (' + (m.address || '') + ')');
+          try { notifyOwner({ title: '✨ AI re-filed ' + moves.length + ' photo' + (moves.length === 1 ? '' : 's') + ' in ' + (m.address || 'a report'), message: moves.slice(0, 6).map(x => x.room + ': ' + x.from + ' → ' + x.to).join('\n') + '\nCheck or undo on /admin → Reports.', tags: 'sparkles' }); } catch (e) {}
+        } catch (e) { console.error('photo sorting bot: report not rebuilt ' + r.id + ': ' + e.message); }
+      }
+    } finally { sortBotBusy = false; }
+  }
+  setTimeout(() => aiSortSweep().catch(() => {}), +process.env.SORT_BOT_DELAY_MS || 6 * 60000).unref();   // the env var is for tests
+  setInterval(() => aiSortSweep().catch(() => {}), 10 * 60000).unref();
+  // Undo the bot's moves on one report: the rooms as they were, the report rebuilt again; the photos stay checked.
+  app.post('/admin/reports/:id/ai-sort-undo', requireAdmin, async (req, res) => {
+    if (!sameOrigin(req)) return res.status(403).type('text/plain').send('Undo it from the reports page.');
+    const id = String(req.params.id), r = ID_RE.test(id) && readMeta(id);
+    if (!r) return res.status(404).type('text/plain').send('Report not found.');
+    const b = drafts.all().find(({ s }) => isBackupOf(s, r));
+    if (!b || !Array.isArray(b.s._aiSortBefore)) return res.status(409).type('text/plain').send('There is nothing to undo for this report.');
+    const rooms = b.s._aiSortBefore;
+    rooms.forEach(rm => { (rm.items || []).forEach(i => (i.photos || []).forEach(p => { p.sortChecked = true; })); (rm.extraPhotos || []).forEach(p => { p.sortChecked = true; }); });
+    try {
+      const size = await rebuildStored(r, b.key, Object.assign({}, b.s, { rooms }));
+      drafts.saveState(b.key, { rooms, _aiSortBefore: null, _aiSortUndoneAt: new Date().toISOString() });
+      const m = readMeta(id); m.size = size; m.aiSortUndoneAt = new Date().toISOString(); m.aiSortedUndone = m.aiSorted; delete m.aiSorted;
+      fs.writeFileSync(path.join(REPORTS_DIR, id + '.json'), JSON.stringify(m, null, 2));
+      console.log('photo sorting bot: undone by the owner on ' + id);
+    } catch (e) { return res.status(500).type('text/plain').send('The report couldn’t be rebuilt: ' + e.message); }
+    res.redirect(303, '/admin#reports');
+  });
+
   setTimeout(() => uprightSweep().catch(() => {}), 3 * 60000).unref();
   setInterval(() => uprightSweep().catch(() => {}), 60000).unref();
 
@@ -1778,7 +1855,7 @@ ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
       <tr data-q="${esc((r.address + ' ' + r.ref + ' ' + r.inspectorName + ' ' + r.inspectionType).toLowerCase())}">
         <td>${esc(new Date(r.receivedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }))}</td>
         <td><strong>${esc(r.address || '—')}</strong><div class="sub">${esc([r.inspectionType, r.ref, r.basedOnRef ? 'compared with ' + r.basedOnRef : '', r.source === 'uploaded' ? 'added from a PDF' : '', r.source === 'backup' ? 'made from the online backup (the phone’s PDF didn’t arrive)' + (r.backupMissingPhotos ? ', ' + r.backupMissingPhotos + ' photos missing' : '') : ''].filter(Boolean).join(' · '))}</div>${r.origin ? Origin.html(r.origin, esc) : ''}</td>
-        <td>${esc(r.signedBy || r.inspectorName || '—')}<div class="sub">${r.source === 'uploaded' ? '' : r.sentAt ? '<span class="pill sent">Sent ' + esc(new Date(r.sentAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.emailedAt ? ' · emailed' : '') + '</span>' : '<span class="pill">Not sent by tenant yet</span>'}${r.unpaid && r.payNudges ? ' <span class="pill">💌 Asked to pay ' + r.payNudges + '× · ' + esc(new Date(r.payNudgedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</span>' : ''}${r.unpaid ? ' <span class="pill wait">Not paid yet</span><div class="sub" style="color:#B54708">⚠ Its photo links and online page stay switched off until it’s paid. If you send it to them, press <b>Mark as complete</b> first, or every photo link says “Photo not found”.</div>' : ''}${r.paidWith ? ' <div class="sub">💳 ' + esc(r.paidWith) + '</div>' : ''}${r.agentName ? ' <span class="pill">via ' + esc(r.agentName) + '</span>' : ''}${r.tenantSignedAt ? ' <span class="pill sent">✍️ Signed by ' + esc(r.tenantSignedBy) + (r.tenantAgree === 'comments' ? ', with comments' : '') + '</span>' : ''}${sentLog(r)}${r.copiedFrom ? ' <div class="sub">📄 Copy of the ' + esc(r.copiedFromType || 'report') + ' ' + esc(r.copiedFromRef || '') + '</div>' : ''}${r.editedAt ? ' <div class="sub">✏️ Edited on the phone ' + esc(new Date(r.editedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.edits > 1 ? ' (' + r.edits + ' times)' : '') + (r.editedAfterSigning ? ' · after the tenant signed: their signed copy is the earlier version' : '') + '</div>' : ''}</div></td>
+        <td>${esc(r.signedBy || r.inspectorName || '—')}<div class="sub">${r.source === 'uploaded' ? '' : r.sentAt ? '<span class="pill sent">Sent ' + esc(new Date(r.sentAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.emailedAt ? ' · emailed' : '') + '</span>' : '<span class="pill">Not sent by tenant yet</span>'}${r.unpaid && r.payNudges ? ' <span class="pill">💌 Asked to pay ' + r.payNudges + '× · ' + esc(new Date(r.payNudgedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</span>' : ''}${r.unpaid ? ' <span class="pill wait">Not paid yet</span><div class="sub" style="color:#B54708">⚠ Its photo links and online page stay switched off until it’s paid. If you send it to them, press <b>Mark as complete</b> first, or every photo link says “Photo not found”.</div>' : ''}${r.paidWith ? ' <div class="sub">💳 ' + esc(r.paidWith) + '</div>' : ''}${r.agentName ? ' <span class="pill">via ' + esc(r.agentName) + '</span>' : ''}${r.tenantSignedAt ? ' <span class="pill sent">✍️ Signed by ' + esc(r.tenantSignedBy) + (r.tenantAgree === 'comments' ? ', with comments' : '') + '</span>' : ''}${sentLog(r)}${r.aiSorted && r.aiSorted.length ? `<details class="sub"><summary>✨ AI re-filed ${r.aiSorted.length} photo${r.aiSorted.length === 1 ? '' : 's'} · ${esc(new Date(r.aiSortedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</summary><ul>${r.aiSorted.slice(0, 30).map(x => '<li>' + esc(x.room) + ': ' + esc(x.from) + ' → <b>' + esc(x.to) + '</b></li>').join('')}</ul><form method="post" action="/admin/reports/${r.id}/ai-sort-undo" onsubmit="return confirm('Put these photos back where they were and rebuild the report?')"><button class="btn">↶ Undo the AI's moves</button></form></details>` : ''}${r.aiSortUndoneAt ? ' <div class="sub">↶ AI photo moves undone</div>' : ''}${r.copiedFrom ? ' <div class="sub">📄 Copy of the ' + esc(r.copiedFromType || 'report') + ' ' + esc(r.copiedFromRef || '') + '</div>' : ''}${r.editedAt ? ' <div class="sub">✏️ Edited on the phone ' + esc(new Date(r.editedAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })) + (r.edits > 1 ? ' (' + r.edits + ' times)' : '') + (r.editedAfterSigning ? ' · after the tenant signed: their signed copy is the earlier version' : '') + '</div>' : ''}</div></td>
         <td class="num">${r.rooms ? r.rooms + ' rooms · ' + r.photos + ' photos' : '—'}<div class="sub">${(r.size / 1048576).toFixed(1)} MB</div>${(() => { const L = readAccess(r.id); if (!L.length) return ''; const dl = L.filter(x => /download|app_share/.test(x.what)).length; return `<div class="sub"><a href="/admin/reports/${r.id}/opened">👁 ${L.length - dl} view${L.length - dl === 1 ? '' : 's'} · ⬇ ${dl} download${dl === 1 ? '' : 's'}</a></div>`; })()}</td>
         <td class="actions"><div class="act">
           ${notPaid(r) || (!r.sentAt && r.source !== 'uploaded') ? `<form method="post" action="/admin/reports/${r.id}/complete" onsubmit="return confirm('Mark this report as complete${notPaid(r) ? ' and paid' : ''}? Its online link will work and any copies are emailed.')"><button class="btn primary">Mark as complete</button></form>` : ''}

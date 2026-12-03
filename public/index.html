@@ -2177,6 +2177,8 @@ async function sortRoomPhotos(roomId, all){
   // Moves: only where the AI is sure and it's a different item, never the front door's last photo.
   const room2 = state.rooms.find(r => r.id === roomId); if (!room2) return;
   const moves = [], src = new Map();
+  const wrong = picks.filter(a => { const x = todo.find(t => t.p.id === a.id); if (!x) return false; const cur = x.itemId === '_extra' ? 'General views' : (room2.items.find(i => i.id === x.itemId) || {}).label; return cur !== a.item; }).length;
+  if (wrong > Math.max(3, Math.ceil(todo.length * 0.3))) { persist(); if (all) notice('The AI wasn’t sure enough about this room, so nothing was moved. Use ⇄ Move for any photo in the wrong place.'); return; }   // too many: more likely confused than right
   for (const a of picks) {
     const toItem = a.item === 'General views' ? null : activeItems(room2).find(i => i.label === a.item);
     const toItemId = toItem ? toItem.id : '_extra';
@@ -2185,7 +2187,7 @@ async function sortRoomPhotos(roomId, all){
     if (!list && (room2.extraPhotos || []).some(p => p.id === a.id)) { fromItemId = '_extra'; list = room2.extraPhotos; }
     if (!list || fromItemId === toItemId) continue;
     const fromItem = fromItemId === '_extra' ? null : room2.items.find(i => i.id === fromItemId);
-    if (fromItem && fromItem.mandatory && list.length === 1) continue;
+    if (fromItem && list.length === 1) continue;   // silent moves never leave an item without a photo (the on-the-spot question can)
     const at = list.findIndex(p => p.id === a.id), [photo] = list.splice(at, 1);
     if (fromItem && !src.has(fromItem.id)) src.set(fromItem.id, { roomId, condition: fromItem.condition, aiObservation: fromItem.aiObservation, aiChange: fromItem.aiChange });
     moves.push({ photo, aiCheck: photo.aiCheck, fromRoomId: roomId, fromItemId, fromIndex: at, fromLabel: fromItem ? fromItem.label : 'General views', toRoomId: roomId, toItemId, toLabel: toItem ? toItem.label : 'General views' });

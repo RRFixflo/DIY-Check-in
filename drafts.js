@@ -414,7 +414,8 @@ ${s.signatureDataUrl && /^data:image\/(png|jpeg);base64,/.test(s.signatureDataUr
   const turnedSince = () => list().map(({ key, s }) => ({ key, s, om: readJson(path.join(dirOf(key), 'orient.json')) || {} }))
     .filter(({ om }) => om['#turnedAt'] && !(om['#rebuiltAt'] >= om['#turnedAt']));
   const markUprightBuilt = (key, at) => { const of = path.join(dirOf(key), 'orient.json'), om = readJson(of) || {}; om['#rebuiltAt'] = at; writeJson(of, om); };
-  return { missingPhotos, saveState, draftsHTML, finishedOnly, rebuild, backupFor, makeNow, buildFor, findBackup, all: list, orientSweep, turnedSince, markUprightBuilt };
+  const photoFileOf = (key, id) => PID_RE.test(String(id)) ? path.join(dirOf(key), 'photos', String(id) + '.jpg') : '';
+  return { photoFileOf, missingPhotos, saveState, draftsHTML, finishedOnly, rebuild, backupFor, makeNow, buildFor, findBackup, all: list, orientSweep, turnedSince, markUprightBuilt };
 }
 
 module.exports = { mount };
