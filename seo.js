@@ -66,12 +66,13 @@ function mount(app, ctx){
     jsonld: base => [crumbs(base, [['Home', '/'], ['Room checklists', '/checklists']])] });
 
   /* --------------------------------- guides --------------------------------- */
+  let linkify = b => b;   // growth engine: automatic internal links (growth/links.js), set by setLinkify()
   // Questions in a guide's <details> blocks become FAQPage structured data (rich results in Google).
   const faqOf = body => [...body.matchAll(/<details><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)].map(m => ({ q: m[1].replace(/<[^>]+>/g, '').trim(), a: m[2].replace(/<[^>]+>/g, '').trim() }));
   // Related guides: the same topic first, then the rest, so every guide links on to several others.
   const related = g => GUIDES.filter(x => x !== g && x.cat === g.cat).concat(GUIDES.filter(x => x !== g && x.cat !== g.cat)).slice(0, 5);
   const guidePage = g => ({ key: 'guides', path: '/guides/' + g.slug, title: g.title + ' · DIY Inventory', og: g.title, desc: g.desc,
-    body: head('Guide · ' + escHtml(g.cat), g.title, escHtml(g.desc), ['All guides', '/guides']) + `<section class="tight"><div class="wrap"><article class="card prose">${g.body}<p class="updated">Updated ${new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p></article>
+    body: head('Guide · ' + escHtml(g.cat), g.title, escHtml(g.desc), ['All guides', '/guides']) + `<section class="tight"><div class="wrap"><article class="card prose">${linkify(g.body, '/guides/' + g.slug)}<p class="updated">Updated ${new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p></article>
       <div class="card prose" style="margin-top:18px"><h2>Related guides</h2><ul>${related(g).map(x => `<li><a href="/guides/${x.slug}">${escHtml(x.title)}</a></li>`).join('')}<li><a href="/inventory-template">Free inventory template (PDF and Word)</a></li></ul></div></div></section>` + (g.cat === BULK ? bulkCta : g.cat === 'For inventory companies' ? clerkCta : cta),
     jsonld: base => [crumbs(base, [['Home', '/'], ['Guides', '/guides'], [g.title, '/guides/' + g.slug]]),
       { '@type': 'Article', headline: g.title, description: g.desc, datePublished: g.date, dateModified: g.updated || g.date, inLanguage: 'en-GB', articleSection: g.cat, mainEntityOfPage: base + '/guides/' + g.slug, author: { '@id': base + '/#org' }, publisher: { '@id': base + '/#org' }, image: base + '/img/og.jpg' }]
@@ -172,7 +173,7 @@ function mount(app, ctx){
     const i = sitePaths.indexOf(p);
     if (want && i < 0) { sitePaths.push(p); refresh(); } else if (!want && i >= 0) { sitePaths.splice(i, 1); refresh(); }
   }
-  return { paths: sitePaths, addGuide, removeGuide, refresh, setPath, guides: () => GUIDES };
+  return { paths: sitePaths, addGuide, removeGuide, refresh, setPath, guides: () => GUIDES, setLinkify: f => { linkify = f; } };
 }
 
 module.exports = { mount, GUIDES };

@@ -26,7 +26,7 @@ function seedApp(which){
   s.activeRoomId = (which === 'lastroom' ? s.rooms[1] : s.rooms[0]).id;
   window.state = s; try { state = s; } catch (e) {} render();
 }
-const ADMIN = ['/admin', '/admin#reports', '/admin#sales', '/admin#enquiries', '/admin#progress', '/admin#landlords', '/admin#access', '/admin/analytics'];
+const ADMIN = ['/admin', '/admin#reports', '/admin#sales', '/admin#enquiries', '/admin#progress', '/admin#landlords', '/admin#access', '/admin/analytics', '/admin/growth'];
 const shots = path.join(__dirname, 'layout-shots'); fs.mkdirSync(shots, { recursive: true });
 
 // Runs in the page: returns the problems a person would notice.

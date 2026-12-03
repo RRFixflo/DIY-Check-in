@@ -346,4 +346,4 @@ ${(s.log || []).length ? '<h3 style="margin:18px 0 6px">Recent activity</h3><ul>
   return { override, publishNext, tuneTick, check, TOPICS };
 }
 
-module.exports = { mount, TOPICS };
+module.exports = { mount, TOPICS, BANNED, UNIT_PRICES };

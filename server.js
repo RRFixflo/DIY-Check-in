@@ -490,6 +490,26 @@ feedback.attach(seoMount);   // /reviews joins the sitemap once a comment is app
 const seoAuto = require('./seoauto').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, seo: seoMount, notify: reports.notifyOwner, isOwner: reports.isOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE,
   ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extractJson, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
 seoOverride = seoAuto.override;
+// Growth engine (growth/, shared with the other projects; settings in growth.config.js): keyword research and a content
+// calendar, refresh suggestions from Search Console, automatic internal links, AI visibility, link outreach and social
+// versions of each article, all on /admin/growth.
+{
+  const gcfg = require('./growth.config')({ PUBLIC_BASE });
+  const titleOf = p => { const g = seoMount.guides().find(x => '/guides/' + x.slug === p); return g ? g.title : p.replace(/^\//, '').replace(/[-/]/g, ' '); };
+  const growth = require('./growth').mount(app, Object.assign(gcfg, {
+    dataDir: reports.REPORTS_DIR, port: () => PORT, isOwner: reports.isOwner, notify: reports.notifyOwner, adminHome: '/admin',
+    ai: anthropic ? { client: anthropic, model: process.env.GROWTH_MODEL || ANTHROPIC_MODEL, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null,
+    pages: () => seoMount.paths.filter(p => !/^\/(us|checklists\/|certificates\/|inventory-reports\/)/.test(p) || p.split('/').length < 3).map(p => ({ path: p, title: titleOf(p) })),
+    guides: () => seoMount.guides(),
+    publish: (g, quiet) => { seoMount.removeGuide(g.slug); seoMount.addGuide({ slug: g.slug, cat: g.cat, title: g.title, desc: g.desc, date: g.date, updated: g.updatedAt ? g.updatedAt.slice(0, 10) : undefined, body: g.body, auto: true }, quiet); },
+    unpublish: slug => seoMount.removeGuide(slug),
+    layout: (req, o) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(o.title)} · DIY Inventory</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;800&display=swap" rel="stylesheet"><style>body{margin:0;background:#F5F7FA;font-family:Geist,Inter,system-ui,sans-serif;padding:20px 16px 60px}</style></head><body>${o.html}</body></html>`
+  }));
+  seoMount.setLinkify(growth.linkify);
+  const prevOverride = seoOverride;
+  seoOverride = pg => { pg = prevOverride(pg); const t = pg && pg.path ? growth.override(pg.path) : null; return t ? Object.assign({}, pg, t) : pg; };
+  reports.addAdminSection(() => `<details class="codes" id="growth"><summary>🌱 Growth engine</summary><p class="sub" style="margin-top:10px">Keyword research and the content calendar, pages to refresh, AI visibility, link outreach and social versions of each article.</p><p><a class="btn" href="/admin/growth">Open the growth engine →</a></p></details>`);
+}
 // AI content factory: writes social posts and short-video scripts into a review queue on /admin (the owner posts
 // them; it never posts by itself). marketing.js.
 require('./marketing').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml, aiEnabled: !!anthropic,
