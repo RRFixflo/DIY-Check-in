@@ -514,6 +514,8 @@ seoOverride = seoAuto.override;
 // them; it never posts by itself). marketing.js.
 require('./marketing').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml, aiEnabled: !!anthropic,
   ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extractJson, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
+// AI visibility: do ChatGPT / Gemini / Perplexity / Claude point people at us when they ask our customers' questions? Owner only, /admin#aivis.
+require('./aivisibility').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml, domain: 'diyinventory.co.uk', brand: 'DIY Inventory' });
 
 // Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
 // hour, ntfy) with the report's address, the screen they're on, what's left and a link to their backup on /admin.
