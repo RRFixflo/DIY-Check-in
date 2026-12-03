@@ -2112,7 +2112,7 @@ function showMoveBar(){
   bar.innerHTML = `<div class="mb-ph">${m.moves.slice(0, 6).map(u => `<img src="${u.photo.dataUrl}" alt="">`).join('')}${n > 6 ? `<span>+${n - 6}</span>` : ''}</div>
     <div class="mb-t"><b>${n === 1 ? 'Moved 1 photo' : 'Moved ' + n + ' photos'} to ${escapeHtml(m.toLabel)}</b><small>From ${escapeHtml(froms.slice(0, 2).join(', '))}${froms.length > 2 ? ' and ' + (froms.length - 2) + ' more' : ''}</small></div>
     <div class="mb-b"><button type="button" class="btn btn-small" onclick="showMoved()">Show me</button><button type="button" class="btn btn-small" onclick="undoMove()">↶ Undo</button><button type="button" class="btn-ghost mb-x" onclick="hideMoveBar()" aria-label="Close">✕</button></div>`;
-  clearTimeout(showMoveBar.t); showMoveBar.t = setTimeout(hideMoveBar, 45000);
+  clearTimeout(showMoveBar.t);   // stays until closed or the next move, so a customer who looks away can still undo
 }
 function hideMoveBar(){ const b = document.getElementById('moveBar'); if (b) b.remove(); }
 function showMoved(){
