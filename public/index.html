@@ -783,9 +783,9 @@
     <p id="exampleTip"></p>
   </div>
 </div>
-<div id="moveBox" class="example-box hidden" onclick="if (event.target === this) closeMovePhoto()" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+<div id="moveBox" class="example-box hidden" onclick="if (event.target === this) closeMovePhoto(1)" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
   <div class="example-card">
-    <div class="example-head"><strong id="moveTitle">Move this photo</strong><button type="button" class="btn-ghost" onclick="closeMovePhoto()" aria-label="Close">✕</button></div>
+    <div class="example-head"><strong id="moveTitle">Move this photo</strong><button type="button" class="btn-ghost" onclick="closeMovePhoto(1)" aria-label="Close">✕</button></div>
     <div id="moveBody"></div>
   </div>
 </div>
@@ -2040,6 +2040,7 @@ const movePhotosOf = (r, itemId) => itemId === '_extra' ? (r.extraPhotos || []) 
 function openMovePhoto(roomId, itemId, photoId){
   movePick = { roomId, all: false, sel: new Set([roomId + '|' + itemId + '|' + photoId]) };
   drawMovePhoto();
+  hideMoveBar();   // the last move's bar would cover the dialog (the owner); it comes back on Cancel, with Undo still there
   document.getElementById('moveBox').classList.remove('hidden');
 }
 function moveToggle(el){ const k = el.getAttribute('data-k'); if (movePick.sel.has(k)) movePick.sel.delete(k); else movePick.sel.add(k); el.classList.toggle('on', movePick.sel.has(k)); moveCount(); }
@@ -2059,10 +2060,10 @@ function drawMovePhoto(keepTo){
     <label for="moveTo" style="display:block;font-size:14px;font-weight:600;margin:12px 0 6px">Move them to</label>
     <select class="select" id="moveTo"><option value="">Choose the item they show…</option>${opts}</select>
     <p class="type-note">Each photo keeps its date and time. Only where it’s filed changes.</p>
-    <div class="btn-row"><button type="button" class="btn btn-primary" id="moveGo" onclick="applyMovePhoto()">Move the photo</button><button type="button" class="btn" onclick="closeMovePhoto()">Cancel</button></div>`;
+    <div class="btn-row"><button type="button" class="btn btn-primary" id="moveGo" onclick="applyMovePhoto()">Move the photo</button><button type="button" class="btn" onclick="closeMovePhoto(1)">Cancel</button></div>`;
   moveCount();
 }
-function closeMovePhoto(){ document.getElementById('moveBox').classList.add('hidden'); movePick = null; }
+function closeMovePhoto(again){ document.getElementById('moveBox').classList.add('hidden'); movePick = null; if (again && lastMove) showMoveBar(); }
 function applyMovePhoto(){
   const v = (document.getElementById('moveTo') || {}).value || '';
   if (!movePick || !movePick.sel.size) { notice('Tap the photos you want to move.'); return; }
