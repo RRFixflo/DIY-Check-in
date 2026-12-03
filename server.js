@@ -143,8 +143,45 @@ function extractJson(text){
   try { return JSON.parse(text.slice(start, end + 1)); } catch (e) { return null; }
 }
 
+// Photos filed under the wrong item, put right (the owner: "you should automatically move the photos in the right
+// place"): the photos of one room with its checklist; for each, the item it mainly shows, or General views for a wide
+// shot of the room, and how sure. The app only moves the ones marked high, shows them and can undo.
+const SORT_SYSTEM = [
+  'You sort photographs taken for a residential property inventory into the checklist item each one shows.',
+  'You are given one room, its checklist items, and numbered photos taken in that room.',
+  'For each photo, choose the ONE checklist item it mainly shows, written exactly as in the list, or "General views" when it is a wide shot of the whole room or several things with no main subject.',
+  'Confidence: "high" only when the main subject is unmistakable (e.g. clearly a floor, clearly a ceiling light, clearly a wardrobe); "medium" when it could reasonably be filed under another item too; "low" when unsure.',
+  'Ignore the date and time stamp burned into the corner. Do not guess from the order of the photos.',
+  'Reply with a single JSON object and nothing else: {"photos":[{"n":1,"item":"Flooring","confidence":"high"}]} with one entry per photo, in order.'
+].join('\n');
+async function sortPhotos(req, res){
+  const b = req.body || {}, items = (Array.isArray(b.items) ? b.items : []).map(x => String(x || '').slice(0, 80)).filter(Boolean).slice(0, 60);
+  const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 8).map(p => ({ id: String(p && p.id || '').slice(0, 40), img: parseDataUrl(p && p.image) })).filter(p => p.id && p.img);
+  if (!items.length || !photos.length) return res.status(400).json({ error: 'Expected the room’s items and photos.' });
+  try {
+    const content = [{ type: 'text', text: `Room: ${String(b.room || 'Unknown').slice(0, 80)}\nChecklist items:\n${items.map(i => '- ' + i).join('\n')}\n- General views` }];
+    photos.forEach((p, i) => content.push({ type: 'text', text: 'Photo ' + (i + 1) + ':' }, { type: 'image', source: { type: 'base64', media_type: p.img.mediaType, data: p.img.data } }));
+    const response = await anthropic.beta.messages.create({
+      model: ANTHROPIC_MODEL, max_tokens: 16000,
+      ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}),
+      ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
+      system: SORT_SYSTEM, messages: [{ role: 'user', content }]
+    });
+    if (response.stop_reason === 'refusal') return res.status(422).json({ error: 'The photos could not be sorted.' });
+    const out = extractJson(response.content.filter(x => x.type === 'text').map(x => x.text).join(''));
+    if (!out || !Array.isArray(out.photos)) return res.status(502).json({ error: 'The answer could not be read.' });
+    const ok = new Set(items.concat(['General views']));
+    res.json({ photos: out.photos.map(x => ({ n: parseInt(x && x.n, 10), item: String(x && x.item || ''), confidence: ['high', 'medium', 'low'].includes(x && x.confidence) ? x.confidence : 'low' }))
+      .filter(x => x.n >= 1 && x.n <= photos.length && ok.has(x.item)).map(x => ({ id: photos[x.n - 1].id, item: x.item, confidence: x.confidence })) });
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) return res.status(429).json({ error: 'Too many photos at once. Try again in a moment.' });
+    console.error('sort photos failed', err && err.status, err && err.message);
+    res.status(502).json({ error: 'Sorting service error.' });
+  }
+}
 app.post('/api/assess', async (req, res) => {
   if (!anthropic) return res.status(503).json({ error: 'Condition assessment is not configured on this server.' });
+  if ((req.body || {}).kind === 'sort') return sortPhotos(req, res);
 
   const { label, room, image, earlier, kind } = req.body || {};
   const img = parseDataUrl(image);

@@ -676,6 +676,7 @@
   #moveBar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9000; max-width: 640px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: #0F172A; color: #fff; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5); }
   #moveBar .mb-ph { display: flex; gap: 4px; align-items: center; } #moveBar .mb-ph img { width: 40px; height: 40px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 2px #F59E0B; } #moveBar .mb-ph span { font-size: 12px; padding-left: 2px; }
   #moveBar .mb-t { flex: 1 1 180px; min-width: 0; } #moveBar .mb-t b { display: block; font-size: 14px; } #moveBar .mb-t small { display: block; font-size: 12px; opacity: .8; }
+  #moveBar .mb-l { list-style: none; margin: 0; padding: 0; flex-basis: 100%; display: grid; gap: 6px; max-height: 30vh; overflow-y: auto; } #moveBar .mb-l li { display: flex; gap: 8px; align-items: center; font-size: 13px; } #moveBar .mb-l img { width: 36px; height: 36px; object-fit: cover; border-radius: 7px; flex: none; box-shadow: 0 0 0 2px #F59E0B; }
   #moveBar .mb-b { display: flex; gap: 6px; align-items: center; } #moveBar .btn { background: #fff; color: #0F172A; border: 0; } #moveBar .mb-x { color: #fff; }
   @media (prefers-reduced-motion: reduce) { .item-thumb.flash { animation: none; } }
   .mv-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line, #e3e5ec); border-radius: 12px; padding: 8px 10px; }
@@ -1828,6 +1829,7 @@ async function addPhotoFiles(files, t){
   if (added) track('first_photo', 1);
   persist();
   toAssess.forEach(a => assessItemPhoto(a.roomId, a.itemId, a.photoId));
+  if (r.room) scheduleSort(r.room.id);   // and check, a moment later, that each new photo is under the right item
   if (keysToAssess) assessKeysPhoto(keysToAssess.index, keysToAssess.photoId);
   return added;
 }
@@ -2081,7 +2083,7 @@ function applyMovePhoto(){
     const [photo] = list.splice(at, 1);
     const fromItem = iId === '_extra' ? null : from.items.find(i => i.id === iId);
     if (fromItem && !srcSaved.has(fromItem.id)) srcSaved.set(fromItem.id, { roomId: rId, condition: fromItem.condition, aiObservation: fromItem.aiObservation, aiChange: fromItem.aiChange });
-    undo.push({ photo, aiCheck: photo.aiCheck, fromRoomId: rId, fromItemId: iId, fromIndex: at, fromLabel: from.name + ' · ' + (fromItem ? fromItem.label : 'General views') });
+    undo.push({ photo, aiCheck: photo.aiCheck, fromRoomId: rId, fromItemId: iId, fromIndex: at, fromLabel: from.name + ' · ' + (fromItem ? fromItem.label : 'General views'), toRoomId, toItemId, toLabel: to.name + ' · ' + (toItem ? toItem.label : 'General views') });
     const hadAi = photo.aiCheck && photo.aiCheck.condition;
     // What the AI said about it described the old item: drop that, keep the photo-quality note.
     photo.aiCheck = photo.aiCheck && photo.aiCheck.status === 'warn' && !photo.aiCheck.condition ? photo.aiCheck : { status: 'ok', note: '' };
@@ -2109,11 +2111,75 @@ function showMoveBar(){
   let bar = document.getElementById('moveBar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'moveBar'; bar.setAttribute('role', 'status'); document.body.appendChild(bar); }
   if (!lastMove) { bar.remove(); return; }
-  const m = lastMove, n = m.moves.length, froms = [...new Set(m.moves.map(u => u.fromLabel))];
+  const m = lastMove, n = m.moves.length, froms = [...new Set(m.moves.map(u => u.fromLabel))], tos = [...new Set(m.moves.map(u => u.toLabel || m.toLabel))];
+  if (m.ai) {   // the AI's moves: each photo, from where to where, so a wrong one is easy to spot
+    bar.innerHTML = `<div class="mb-t" style="flex-basis:100%"><b>✨ AI put ${n === 1 ? '1 photo' : n + ' photos'} in the right place</b><small>Check them: Undo puts them back.</small></div>
+      <ul class="mb-l">${m.moves.slice(0, 6).map(u => `<li><img src="${u.photo.dataUrl}" alt=""><span>${escapeHtml(u.fromLabel)} → <b>${escapeHtml(u.toLabel)}</b></span></li>`).join('')}${n > 6 ? `<li><span>and ${n - 6} more</span></li>` : ''}</ul>
+      <div class="mb-b"><button type="button" class="btn btn-small" onclick="showMoved()">Show me</button><button type="button" class="btn btn-small" onclick="undoMove()">↶ Undo</button><button type="button" class="btn-ghost mb-x" onclick="hideMoveBar()" aria-label="Close">✕</button></div>`;
+    return;
+  }
   bar.innerHTML = `<div class="mb-ph">${m.moves.slice(0, 6).map(u => `<img src="${u.photo.dataUrl}" alt="">`).join('')}${n > 6 ? `<span>+${n - 6}</span>` : ''}</div>
     <div class="mb-t"><b>${n === 1 ? 'Moved 1 photo' : 'Moved ' + n + ' photos'} to ${escapeHtml(m.toLabel)}</b><small>From ${escapeHtml(froms.slice(0, 2).join(', '))}${froms.length > 2 ? ' and ' + (froms.length - 2) + ' more' : ''}</small></div>
     <div class="mb-b"><button type="button" class="btn btn-small" onclick="showMoved()">Show me</button><button type="button" class="btn btn-small" onclick="undoMove()">↶ Undo</button><button type="button" class="btn-ghost mb-x" onclick="hideMoveBar()" aria-label="Close">✕</button></div>`;
   clearTimeout(showMoveBar.t);   // stays until closed or the next move, so a customer who looks away can still undo
+}
+// The AI puts photos in the right place by itself (the owner: "you should automatically move the photos in the right
+// place"): a room's photos not checked yet go to /api/assess (kind 'sort') 8 at a time with the room's checklist, and
+// a photo the AI is sure shows another item (confidence high) is moved there, shown in the bar with Undo. Each photo is
+// checked once (p.sortChecked); "✨ Put photos in the right place" on the room checks them all again.
+const sortBusy = new Set();
+let sortTimer = null;
+const sortFailAt = {};
+function scheduleSort(roomId){ if (aiEnabled === false || Date.now() - (sortFailAt[roomId] || 0) < 600000) return; clearTimeout(sortTimer); sortTimer = setTimeout(() => sortRoomPhotos(roomId, false), 4000); }
+async function sortRoomPhotos(roomId, all){
+  if (aiEnabled === false || sortBusy.has(roomId)) { if (all && aiEnabled === false) notice('Automatic sorting needs the photo AI, which isn’t available right now. Use ⇄ Move instead.'); return; }
+  const room = state.rooms.find(r => r.id === roomId); if (!room) return;
+  const items = activeItems(room), labels = items.map(i => i.label);
+  const pool = [];
+  items.forEach(i => i.photos.forEach(p => pool.push({ itemId: i.id, p })));
+  (room.extraPhotos || []).forEach(p => pool.push({ itemId: '_extra', p }));
+  const todo = pool.filter(x => all || !x.p.sortChecked);
+  if (!todo.length) { if (all) notice('Every photo in this room is already in the right place.'); return; }
+  sortBusy.add(roomId); if (all) notice('Checking ' + todo.length + ' photo' + (todo.length === 1 ? '' : 's') + '…');
+  const picks = [];
+  try {
+    for (let k = 0; k < todo.length; k += 8) {
+      const batch = todo.slice(k, k + 8);
+      const photos = await Promise.all(batch.map(async x => ({ id: x.p.id, image: await shrinkPhoto(x.p.dataUrl, 512) })));
+      const r = await fetch('/api/assess', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'sort', room: room.name, items: labels, photos }) });
+      if (!r.ok) { sortFailAt[roomId] = Date.now(); if (all) notice(r.status === 402 || r.status === 429 ? 'Automatic sorting isn’t available right now. Use ⇄ Move instead.' : 'The photos couldn’t be checked just now. Try again in a moment.'); break; }
+      const d = await r.json().catch(() => ({}));
+      batch.forEach(x => { x.p.sortChecked = true; });
+      (d.photos || []).forEach(a => { if (a.confidence === 'high') picks.push(a); });
+    }
+  } catch (e) { sortFailAt[roomId] = Date.now(); if (all) notice('No connection. Try again in a moment.'); }
+  sortBusy.delete(roomId);
+  // Moves: only where the AI is sure and it's a different item, never the front door's last photo.
+  const room2 = state.rooms.find(r => r.id === roomId); if (!room2) return;
+  const moves = [], src = new Map();
+  for (const a of picks) {
+    const toItem = a.item === 'General views' ? null : activeItems(room2).find(i => i.label === a.item);
+    const toItemId = toItem ? toItem.id : '_extra';
+    let fromItemId = null, list = null;
+    for (const i of activeItems(room2)) if (i.photos.some(p => p.id === a.id)) { fromItemId = i.id; list = i.photos; }
+    if (!list && (room2.extraPhotos || []).some(p => p.id === a.id)) { fromItemId = '_extra'; list = room2.extraPhotos; }
+    if (!list || fromItemId === toItemId) continue;
+    const fromItem = fromItemId === '_extra' ? null : room2.items.find(i => i.id === fromItemId);
+    if (fromItem && fromItem.mandatory && list.length === 1) continue;
+    const at = list.findIndex(p => p.id === a.id), [photo] = list.splice(at, 1);
+    if (fromItem && !src.has(fromItem.id)) src.set(fromItem.id, { roomId, condition: fromItem.condition, aiObservation: fromItem.aiObservation, aiChange: fromItem.aiChange });
+    moves.push({ photo, aiCheck: photo.aiCheck, fromRoomId: roomId, fromItemId, fromIndex: at, fromLabel: fromItem ? fromItem.label : 'General views', toRoomId: roomId, toItemId, toLabel: toItem ? toItem.label : 'General views' });
+    const hadAi = photo.aiCheck && photo.aiCheck.condition;
+    photo.aiCheck = photo.aiCheck && photo.aiCheck.status === 'warn' && !photo.aiCheck.condition ? photo.aiCheck : { status: 'ok', note: '' };
+    if (fromItem && hadAi && fromItem.aiObservation) { fromItem.condition = ''; fromItem.aiObservation = ''; applyAiCondition(fromItem); }
+    if (toItem) toItem.photos.push(photo); else room2.extraPhotos.push(photo);
+  }
+  persist();
+  if (!moves.length) { render(); if (all) notice('Checked: every photo looks to be in the right place.'); return; }
+  lastMove = { at: Date.now(), ai: true, toRoomId: roomId, toItemId: moves[0].toItemId, toLabel: moves[0].toLabel, moves, src: [...src.entries()], ids: new Set(moves.map(u => u.photo.id)) };
+  render(); showMoveBar();
+  const firstTo = moves.find(u => u.toItemId !== '_extra');
+  if (firstTo && aiEnabled !== false) { const it = room2.items.find(i => i.id === firstTo.toItemId); if (it && !it.condition) assessItemPhoto(roomId, it.id, firstTo.photo.id); }
 }
 function hideMoveBar(){ const b = document.getElementById('moveBar'); if (b) b.remove(); }
 function showMoved(){
@@ -2124,9 +2190,9 @@ function showMoved(){
 }
 function undoMove(){
   const m = lastMove; if (!m) return;
-  const to = state.rooms.find(r => r.id === m.toRoomId);
   for (const u of m.moves.slice().reverse()) {
-    const dest = to ? movePhotosOf(to, m.toItemId) : null, i = dest ? dest.findIndex(p => p.id === u.photo.id) : -1;
+    const to = state.rooms.find(r => r.id === (u.toRoomId || m.toRoomId));
+    const dest = to ? movePhotosOf(to, u.toItemId || m.toItemId) : null, i = dest ? dest.findIndex(p => p.id === u.photo.id) : -1;
     if (i < 0) continue;
     dest.splice(i, 1);
     const from = state.rooms.find(r => r.id === u.fromRoomId); if (!from) continue;
@@ -5185,6 +5251,7 @@ function exteriorCardHTML(){
 }
 function renderCapture(){
   const room = getActiveRoom();
+  if (room && aiEnabled !== false && (activeItems(room).some(i => i.photos.some(p => !p.sortChecked)) || (room.extraPhotos || []).some(p => !p.sortChecked))) scheduleSort(room.id);
   if (!room) return renderSetup();
   const idx = state.rooms.findIndex(r => r.id === room.id);
   const isFirst = idx === 0, isLast = idx === state.rooms.length - 1;
@@ -5228,7 +5295,7 @@ function renderCapture(){
         <button type="button" class="room-nav-item room-add-btn" onclick="addRoomNow()"><span class="rn-name">+ Add a room</span></button>
       </nav>
       <div class="room-panel">
-        <div class="room-head"><h2>${escapeHtml(room.name)}</h2><div class="room-head-acts"><button type="button" class="btn btn-primary room-photo-btn" onclick="addRoomPhotos('${room.id}')">${ICONS.camera}<span>Add photos</span></button>${state.rooms.length > 1 ? `<button type="button" class="room-remove" onclick="removeRoom('${room.id}')">Not at this property? Remove room</button>` : ''}</div></div>
+        <div class="room-head"><h2>${escapeHtml(room.name)}</h2><div class="room-head-acts"><button type="button" class="btn btn-primary room-photo-btn" onclick="addRoomPhotos('${room.id}')">${ICONS.camera}<span>Add photos</span></button>${aiEnabled !== false && roomTotalPhotos(room) ? `<button type="button" class="room-remove room-sort" onclick="sortRoomPhotos('${room.id}', true)">✨ Put photos in the right place</button>` : ''}${state.rooms.length > 1 ? `<button type="button" class="room-remove" onclick="removeRoom('${room.id}')">Not at this property? Remove room</button>` : ''}</div></div>
         <div class="req-line ${complete ? 'ok' : 'warn'}">${reqMsg}</div>
 
         <input type="file" id="photoInput" accept="image/*" capture="environment" multiple style="display:none" onchange="handlePhotoInputChange(event)">
