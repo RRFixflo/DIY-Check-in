@@ -99,16 +99,19 @@ function mount(app, cfg){
     const st = settings(), cal = calendar(), upcoming = cal.filter(e => e.status === 'planned').length, need = Math.max(0, st.perWeek * 4 - upcoming);
     if (!need && !force) return { planned: 0 };
     if (!ai) return { planned: 0, why: 'AI is off' };
-    const kw = U.readJ(F('keywords'), { items: [] }).items.filter(k => !k.used && !k.covered && !cal.some(e => e.keyword === k.kw)).slice(0, 80);
+    const all = U.readJ(F('keywords'), { items: [] }).items.filter(k => !k.used && !cal.some(e => e.keyword === k.kw));
+    // Fresh ideas first; ideas a page may already answer only when fresh ones run short (flagged, so the planner can
+    // choose a clearly different angle or leave them).
+    let kw = all.filter(k => !k.covered).slice(0, 80); if (kw.length < 20) kw = kw.concat(all.filter(k => k.covered).slice(0, 40));
     if (!kw.length) { log('calendar: no new keyword ideas to plan from (run keyword research)'); return { planned: 0, why: 'no ideas' }; }
     const ctx = context(), n = Math.max(1, need || st.perWeek), cats = cfg.cats.map(c => c[0] + ' (' + c[1] + ')').join(', ');
     const system = `You plan the next articles for ${S.name} (${S.host}). ${S.audience}
 What the site offers: ${S.facts}
-Pick the ${n} best ideas from the searches given: ones the site can answer well and that bring people likely to use it. Prefer searches from Search Console (the site already shows for them) and ones with several sources. Never pick two ideas that one article would answer; never pick one an existing article already answers.
+Pick the ${n} best ideas from the searches given: ones the site can answer well and that bring people likely to use it. Prefer searches from Search Console (the site already shows for them) and ones with several sources. Never pick two ideas that one article would answer; never pick one an existing article already answers (mayBeAnsweredBy names a page that may already answer it: pick it only for a clearly different question).
 Reply with only JSON: {"plan":[{"keyword":"the search, exactly as given","slug":"short-url-words","title":"working title, 30–70 characters","brief":"two sentences: who it is for and what it must cover","cat":"one of: ${cfg.cats.map(c => c[0]).join(', ')}"}]}
 Categories: ${cats}.
 Existing articles: ${ctx.guides.slice(-120).map(g => g.title).join('; ')}`;
-    const r = await ask(ai, { system, user: JSON.stringify(kw.map(k => ({ search: k.kw, score: k.score, sources: k.sources, searchConsole: k.gsc || undefined }))), effort: 'low', maxTokens: 8000 });
+    const r = await ask(ai, { system, user: JSON.stringify(kw.map(k => ({ search: k.kw, score: k.score, sources: k.sources, searchConsole: k.gsc || undefined, mayBeAnsweredBy: k.covered || undefined }))), effort: 'low', maxTokens: 8000 });
     const plan = r.json && Array.isArray(r.json.plan) ? r.json.plan : [];
     const slugs = new Set(ctx.guides.map(g => g.slug).concat(cal.map(e => e.slug)));
     const ok = plan.filter(p => p && kw.some(k => k.kw === p.keyword)).map(p => ({ keyword: p.keyword, slug: U.slugify(p.slug || p.title), title: String(p.title || '').slice(0, 90), brief: String(p.brief || '').slice(0, 400), cat: cfg.cats.some(c => c[0] === p.cat) ? p.cat : cfg.cats[0][0] }))

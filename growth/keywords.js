@@ -54,7 +54,7 @@ async function research(cfg, gsc, existing, log){
     if (/^(how|what|why|when|can|do|does|is|should|who)\b/.test(k.kw)) k.score += 4;
     if (k.sources.length > 1) k.score += 10;
     const near = existing.map(p => ({ p, j: U.jaccard(k.kw, p.title) })).sort((a, b) => b.j - a.j)[0];
-    if (near && near.j >= 0.5) k.covered = near.p.path;
+    if (near && near.j >= 0.6) k.covered = near.p.path;
     return k;
   }).sort((a, b) => b.score - a.score).slice(0, 500);
   return { at: new Date().toISOString(), calls, gscRows, items };
