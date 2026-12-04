@@ -246,8 +246,11 @@ Write one <h2> section for each heading given, 80–200 words each, in the artic
     if (off()) return;
     const s = state();
     for (const [name, [, days]] of Object.entries(JOBS)) {
-      const last = Date.parse((s.jobs[name] || {}).at || 0);
-      if (days && Date.now() - last < days * DAY) continue;
+      const j = s.jobs[name] || {}, last = Date.parse(j.at || 0);
+      // A run that failed, or did nothing because something wasn't set up yet (no AI key, Search Console not
+      // connected or not yet given access), tries again after an hour instead of waiting its full week.
+      const setup = j.error || (j.result && /AI is off|not connected|no AI keys|permission/i.test(String(j.result.why || '')));
+      if (days && Date.now() - last < (setup ? 1 / 24 : days) * DAY) continue;
       if (name === 'plan' && !U.readJ(F('keywords'), null)) continue;
       if (name === 'refresh' && !gsc.on()) continue;
       await runJob(name);
