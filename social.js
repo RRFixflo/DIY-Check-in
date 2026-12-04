@@ -177,6 +177,40 @@ function mount(app, ctx){
     return out;
   }
 
+  // ---- Never repost what is already on the account ------------------------------------------
+  // Before posting, the account's own recent posts are read back from Instagram and compared picture by picture with
+  // the library (a 16×20 grey thumbnail, mean difference; a match must also be clearly closer than the next-best
+  // picture), so anything already there in the last 4 weeks, posted from here or by hand, isn't posted again.
+  const JPEG = require('jpeg-js');
+  const thumb16 = buf => { const im = JPEG.decode(buf, { useTArray: true, maxMemoryUsageInMB: 512, formatAsRGBA: true }); const W = 16, H = 20, out = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let sum = 0, n = 0; const x0 = Math.floor(x * im.width / W), x1 = Math.floor((x + 1) * im.width / W), y0 = Math.floor(y * im.height / H), y1 = Math.floor((y + 1) * im.height / H);
+      for (let yy = y0; yy < y1; yy += 2) for (let xx = x0; xx < x1; xx += 2) { const i = (yy * im.width + xx) * 4; sum += 0.299 * im.data[i] + 0.587 * im.data[i + 1] + 0.114 * im.data[i + 2]; n++; }
+      out.push(n ? Math.round(sum / n) : 0); }
+    return out; };
+  const libSigs = {};
+  const libSig = f => { if (!(f in libSigs)) { try { libSigs[f] = thumb16(fs.readFileSync(path.join(LIBDIR, f))); } catch (e) { libSigs[f] = null; } } return libSigs[f]; };
+  const dist = (a, b) => { let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; };
+  const recent = t => !!t && Date.now() - new Date(t).getTime() < REPOST_GAP;
+  async function syncFromInstagram(s){
+    const a = s.acct || account(); if (!a) return;
+    const tok = unseal(a.tok);
+    const d = await get(baseFor(tok) + '/' + encodeURIComponent(a.uid) + '/media?fields=id,media_type,media_url,thumbnail_url,timestamp&limit=50&access_token=' + encodeURIComponent(tok));
+    const media = d.data || [], imgs = library().filter(f => !isVideo(f) && libSig(f));
+    s.igSigs = s.igSigs || {}; s.lastPosted = s.lastPosted || {};
+    for (const m of media) {
+      if (!recent(m.timestamp)) continue;
+      if (!(m.id in s.igSigs)) { let sig = null; const u = m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url;
+        if (u) { try { const r = await fetch(u, { signal: AbortSignal.timeout(30000) }); sig = thumb16(Buffer.from(await r.arrayBuffer())); } catch (e) {} }
+        s.igSigs[m.id] = sig; }
+      const sig = s.igSigs[m.id]; if (!sig) continue;
+      const best = imgs.map(f => [f, dist(sig, libSig(f))]).sort((p, q) => p[1] - q[1]);
+      if (best[0] && best[0][1] < 26 && (!best[1] || best[0][1] < best[1][1] * 0.8)) { const f = best[0][0], t = new Date(m.timestamp).toISOString(); if (!s.lastPosted[f] || s.lastPosted[f] < t) s.lastPosted[f] = t; }
+    }
+    const ids = new Set(media.map(m => m.id)); Object.keys(s.igSigs).forEach(k => { if (!ids.has(k)) delete s.igSigs[k]; });
+    (s.items || []).forEach(x => { const f = x.media && x.media[0], t = f && s.lastPosted[f];
+      if ((x.status === 'queued' || x.status === 'error') && recent(t) && (!x.postedAt || x.postedAt < t)) { x.status = 'posted'; x.postedAt = t; x.already = true; x.err = ''; logLine(s, 'Already on Instagram (' + fmt(t) + '), so not posted again: ' + f); } });
+  }
+
   // ---- Daily schedule ---------------------------------------------------------------------
   const londonDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
   const londonHour = () => parseInt(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour12: false, hour: '2-digit' }), 10) || 0;
@@ -187,6 +221,7 @@ function mount(app, ctx){
     if (!s.enabled || !account()) return;
     if (londonHour() < (s.hour || 11)) return;
     if (s.lastDay === londonDay()) return;                 // one a day
+    try { await syncFromInstagram(s); write(s); } catch (e) { logLine(s, 'Couldn’t read the account’s posts, so nothing posted today: ' + e.message); write(s); return; }
     let next = s.items.find(x => x.status === 'queued');
     if (!next) next = await refill(s);
     if (!next) return;
@@ -231,7 +266,7 @@ function mount(app, ctx){
   app.post('/admin/social/:id/postnow', form, async (req, res) => {
     if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.');
     const s = read(); const it = s.items.find(x => x.id === req.params.id);
-    if (it) { await postItem(s, it, 'Posted now'); write(s); }
+    if (it) { try { await syncFromInstagram(s); } catch (e) {} if (it.status === 'posted') write(s); else { await postItem(s, it, 'Posted now'); write(s); } }
     back(res);
   });
   app.post('/admin/social/:id/delete', form, (req, res) => { if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.'); const s = read(); s.items = s.items.filter(x => x.id !== req.params.id); write(s); back(res); });
@@ -302,6 +337,6 @@ function mount(app, ctx){
   // Seed the queue once with the Reel + hero, so there is something to test straight away.
   try { const s = read(); if (!s.seeded && (!s.items || !s.items.length)) { const lib = library(); const seed = ['diy-how-it-works.mp4', 'diy-hero.jpg'].filter(f => lib.includes(f)); s.items = seed.map(f => ({ id: crypto.randomBytes(8).toString('hex'), media: [f], caption: captionFor(f), status: 'queued', at: new Date().toISOString() })); s.seeded = true; write(s); } } catch (e) {}
 
-  return { tick, publish };
+  return { tick, publish, sync: syncFromInstagram, read };
 }
 module.exports = { mount };
