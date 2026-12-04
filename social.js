@@ -239,7 +239,7 @@ function mount(app, ctx){
 
   // ---- Admin section ----------------------------------------------------------------------
   if (addAdminSection) addAdminSection(req => {
-    const s = read(), a = s.acct, lib = library();
+    const s = read(), a = s.acct || account(), lib = library();
     const queued = s.items.filter(x => x.status === 'queued'), posted = s.items.filter(x => x.status === 'posted'), errored = s.items.filter(x => x.status === 'error');
     const connected = !!a;
     const thumb = f => isVideo(f)
