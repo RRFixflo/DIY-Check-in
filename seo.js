@@ -144,6 +144,14 @@ function mount(app, ctx){
   });
   app.get('/' + seo.indexNowKey + '.txt', (req, res) => res.type('text/plain').send(seo.indexNowKey));
 
+  // Just these pages to IndexNow (the growth engine, for important pages Google hasn't indexed yet).
+  async function pingPaths(paths){
+    if (!PUBLIC_BASE || /localhost|127\.0\.0\.1/.test(PUBLIC_BASE) || !paths.length) return;
+    const res = await fetch('https://api.indexnow.org/indexnow', { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({ host: new URL(PUBLIC_BASE).host, key: seo.indexNowKey, keyLocation: PUBLIC_BASE + '/' + seo.indexNowKey + '.txt', urlList: paths.slice(0, 9000).map(p => PUBLIC_BASE + p) }) });
+    console.log('seo: IndexNow (growth engine) ' + paths.length + ' pages, HTTP ' + res.status);
+    if (!res.ok && res.status !== 202) throw new Error('HTTP ' + res.status);
+  }
   async function indexNow(){
     if (!PUBLIC_BASE || /localhost|127\.0\.0\.1/.test(PUBLIC_BASE)) return;
     const now = readSeo();
@@ -173,7 +181,7 @@ function mount(app, ctx){
     const i = sitePaths.indexOf(p);
     if (want && i < 0) { sitePaths.push(p); refresh(); } else if (!want && i >= 0) { sitePaths.splice(i, 1); refresh(); }
   }
-  return { paths: sitePaths, addGuide, removeGuide, refresh, setPath, guides: () => GUIDES, setLinkify: f => { linkify = f; } };
+  return { paths: sitePaths, addGuide, removeGuide, refresh, setPath, guides: () => GUIDES, pingPaths, setLinkify: f => { linkify = f; } };
 }
 
 module.exports = { mount, GUIDES };

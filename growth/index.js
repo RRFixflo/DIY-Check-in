@@ -23,6 +23,7 @@ const L = require('./links');
 const VIS = require('./visibility');
 const OUT = require('./outreach');
 const REP = require('./repurpose');
+const IDX = require('./indexing');
 const { ask } = require('./ai');
 
 const DAY = 864e5;
@@ -233,7 +234,13 @@ Write one <h2> section for each heading given, 80–200 words each, in the artic
   }
 
   /* ---------------------------------- scheduler ---------------------------------- */
-  const JOBS = { keywords: [jobKeywords, 7], plan: [jobPlan, 1], publish: [jobPublish, 0], refresh: [jobRefresh, 7], visibility: [jobVisibility, 7], outreach: [jobOutreach, 7] };
+  const idxStore = { get: () => U.readJ(F('indexing'), { pages: {} }), set: v => U.writeJ(F('indexing'), v) };
+  async function jobIndexing(){
+    if (!gsc.on()) return { ok: false, why: 'Search Console is not connected' };
+    if (!cfg.priorityPages) return { ok: false, why: 'the site lists no pages to watch' };
+    return IDX.run(Object.assign({}, cfg, { priorityPages: g => Promise.resolve(cfg.priorityPages(g, { guides: guides().filter(x => !x.hidden) })) }), gsc, idxStore, log);
+  }
+  const JOBS = { indexing: [jobIndexing, 1], keywords: [jobKeywords, 7], plan: [jobPlan, 1], publish: [jobPublish, 0], refresh: [jobRefresh, 7], visibility: [jobVisibility, 7], outreach: [jobOutreach, 7] };
   let busy = null;
   async function runJob(name, force){
     if (busy) return { ok: false, why: 'busy with ' + busy };
@@ -252,7 +259,7 @@ Write one <h2> section for each heading given, 80–200 words each, in the artic
       const setup = j.error || (j.result && /AI is off|not connected|no AI keys|permission/i.test(String(j.result.why || '')));
       if (days && Date.now() - last < (setup ? 1 / 24 : days) * DAY) continue;
       if (name === 'plan' && !U.readJ(F('keywords'), null)) continue;
-      if (name === 'refresh' && !gsc.on()) continue;
+      if ((name === 'refresh' || name === 'indexing') && !gsc.on()) continue;
       await runJob(name);
     }
   }
@@ -325,10 +332,10 @@ Write one <h2> section for each heading given, 80–200 words each, in the artic
   app.get('/admin/growth', (req, res) => {
     if (!owner(req)) return res.redirect(303, cfg.adminHome || '/admin');
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
-    res.type('html').send(cfg.layout(req, { title: 'Growth engine', html: require('./admin').page({ cfg, req, state: state(), settings: settings(), calendar: calendar(), guides: guides(), keywords: U.readJ(F('keywords'), null), refresh: U.readJ(F('refresh'), null), visibility: U.readJ(F('visibility'), { runs: [] }), outreach: U.readJ(F('outreach'), { items: [] }), social: U.readJ(F('social'), []), titles: titles(), gsc, ai, busy, base: base(), off: off() }) }));
+    res.type('html').send(cfg.layout(req, { title: 'Growth engine', html: require('./admin').page({ cfg, req, indexing: idxStore.get(), state: state(), settings: settings(), calendar: calendar(), guides: guides(), keywords: U.readJ(F('keywords'), null), refresh: U.readJ(F('refresh'), null), visibility: U.readJ(F('visibility'), { runs: [] }), outreach: U.readJ(F('outreach'), { items: [] }), social: U.readJ(F('social'), []), titles: titles(), gsc, ai, busy, base: base(), off: off() }) }));
   });
 
-  return { linkify, override, guides, runJob, tick, context };
+  return { linkify, override, guides, runJob, tick, context, popular: n => IDX.popular(idxStore, n) };
 }
 
 module.exports = { mount };

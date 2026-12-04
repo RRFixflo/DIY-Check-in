@@ -24,7 +24,7 @@ const CSS = `.gw{max-width:1100px;margin:0 auto;font-size:15px;color:#0f172a}.gw
 const COPY = `<script>document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b)return;var t=document.getElementById(b.getAttribute('data-copy'));if(!t)return;var v=t.value||t.textContent;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){b.textContent='✓ Copied'},function(){t.select&&t.select();document.execCommand('copy');b.textContent='✓ Copied'})});</script>`;
 
 function page(o){
-  const { cfg, req, state, settings, calendar, guides, keywords, refresh, visibility, outreach, social, titles, gsc, ai, busy, base } = o, S = cfg.site;
+  const { cfg, req, indexing, state, settings, calendar, guides, keywords, refresh, visibility, outreach, social, titles, gsc, ai, busy, base } = o, S = cfg.site;
   const job = n => { const j = (state.jobs || {})[n]; return j ? 'last run ' + U.fmt(j.at) + (j.error ? ' · <b>failed:</b> ' + esc(j.error) : '') : 'not run yet'; };
   const run = (n, label, dis) => `<form method="post" action="/admin/growth/run"><input type="hidden" name="job" value="${n}"><button class="p"${dis ? ' disabled title="' + esc(dis) + '"' : ''}>${label}</button></form>`;
   const catName = k => (cfg.cats.find(c => c[0] === k) || [, k])[1];
@@ -78,10 +78,22 @@ function page(o){
 
   const st = settings, keysNote = [['Claude', !!ai], ['Search Console', gsc.on()], ['Perplexity', !!process.env.PERPLEXITY_API_KEY], ['ChatGPT', !!process.env.OPENAI_API_KEY]];
   return `<style>${CSS}</style><div class="gw">${m}
-<nav class="gn"><a href="#calendar">📅 Calendar</a><a href="#keywords">🔎 Keywords</a><a href="#refresh">♻️ Refresh</a><a href="#visibility">🤖 AI visibility</a><a href="#outreach">🔗 Outreach</a><a href="#social">📣 Social</a><a href="#log">📝 Activity</a><a href="${esc(cfg.adminHome || '/admin')}">← Admin</a></nav>
+<nav class="gn"><a href="#indexing">🗂 In Google</a><a href="#calendar">📅 Calendar</a><a href="#keywords">🔎 Keywords</a><a href="#refresh">♻️ Refresh</a><a href="#visibility">🤖 AI visibility</a><a href="#outreach">🔗 Outreach</a><a href="#social">📣 Social</a><a href="#log">📝 Activity</a><a href="${esc(cfg.adminHome || '/admin')}">← Admin</a></nav>
 <section><h2>Growth engine · ${esc(S.name)}</h2><p class="sub">Finds what people search for, plans and writes articles, links them together, checks whether AI assistants recommend the site, finds articles to pitch to, and turns each article into social posts. ${o.off ? '<b>Automatic runs are off (GROWTH_AUTO).</b> ' : ''}${busy ? '<b>Working on: ' + esc(busy) + '</b>' : ''}</p>
 <div class="chips">${keysNote.map(([n, on]) => `<span class="chip ${on ? 'on' : 'offc'}">${on ? '✓' : '✗'} ${n}</span>`).join('')}</div>
 ${gsc.on() ? '' : `<p class="sub"><b>Connect Search Console</b> for the best keyword ideas and the Refresh section: in Google Cloud make a service account with a JSON key, add its email as a user (Restricted) of the Search Console property for ${esc(S.host)}, then paste the whole key into Railway → Variables as <code>GSC_SERVICE_ACCOUNT</code>.</p>`}</section>
+
+${(() => {
+  const IX = require('./indexing'), P = Object.entries((indexing && indexing.pages) || {}).filter(([, p]) => p.checkedAt), base = o.base, yes = P.filter(([, p]) => IX.indexed(p)).length;
+  const insp = path => 'https://search.google.com/search-console/inspect?resource_id=' + encodeURIComponent(gsc.site()) + '&id=' + encodeURIComponent(base + path);
+  const not = P.filter(([, p]) => !IX.indexed(p)).sort(([, a], [, b]) => (b.demand || 0) - (a.demand || 0) || (a.rank || 0) - (b.rank || 0));
+  const row = ([path, p]) => `<tr><td><a href="${esc(path)}" target="_blank" rel="noopener">${esc(p.title || path)}</a><div class="sub">${esc(path)}${p.why ? ' · ' + esc(p.why) : ''}</div></td><td>${IX.indexed(p) ? '<span class="st yes">in Google</span>' : '<span class="st no">not yet</span>'}<div class="sub">${esc(p.state || '')}</div></td><td class="sub">${p.lastCrawl ? 'crawled ' + U.fmt(p.lastCrawl) : 'never crawled'}${p.pingedAt ? '<br>IndexNow ' + U.fmt(p.pingedAt) : ''}</td><td>${IX.indexed(p) ? '' : `<a class="b" href="${esc(insp(path))}" target="_blank" rel="noopener">Request indexing ↗</a>`}</td></tr>`;
+  return `<section id="indexing"><h2>🗂 In Google</h2><p class="sub">Every day the engine asks Google whether the site's important pages are indexed and when they were last crawled, sends the ones Google hasn't got to IndexNow again${cfg.site.popularNote ? ', ' + esc(cfg.site.popularNote) : ''}, and resubmits the sitemap weekly (${esc((indexing && indexing.sitemapNote) || 'not yet')}). You get an alert when pages make it in. Google doesn't let software press “Request indexing”, so that button stays yours: optional, about 10 a day, most wanted first. ${job('indexing')}.</p>
+<div class="row">${run('indexing', 'Check now', gsc.on() ? '' : 'Connect Search Console first')}</div>
+${P.length ? `<div class="grid" style="margin-top:10px"><div class="card"><div class="sub">Important pages in Google</div><div class="big">${yes} <span class="sub">of ${P.length}</span></div></div></div>
+${not.length ? `<h3>Today's 10 to request (optional)</h3><table class="rsp"><thead><tr><th>Page</th><th style="width:110px">Status</th><th style="width:150px">Last crawl</th><th style="width:170px"></th></tr></thead><tbody>${not.slice(0, 10).map(row).join('')}</tbody></table>` : '<p class="sub">Every important page is in Google. 🎉</p>'}
+<details><summary>All ${P.length} watched pages</summary><table class="rsp"><tbody>${P.sort(([, a], [, b]) => (a.rank || 0) - (b.rank || 0)).map(row).join('')}</tbody></table></details>` : '<p class="sub">Not checked yet.</p>'}</section>`;
+})()}
 
 <section id="calendar"><h2>📅 Content calendar</h2><p class="sub">Articles planned from the keyword research, written and checked on their dates (after 9am, at most one a day). ${job('publish')}.</p>
 <form method="post" action="/admin/growth/settings" class="row"><label>Articles a week <input type="number" name="perWeek" min="0" max="7" value="${st.perWeek}" style="width:70px"></label><label><input type="checkbox" name="auto" value="1"${st.auto ? ' checked' : ''}> Publish automatically on the date</label><button>Save</button></form>

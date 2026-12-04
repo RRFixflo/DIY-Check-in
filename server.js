@@ -503,6 +503,16 @@ seoOverride = seoAuto.override;
     guides: () => seoMount.guides(),
     publish: (g, quiet) => { seoMount.removeGuide(g.slug); seoMount.addGuide({ slug: g.slug, cat: g.cat, title: g.title, desc: g.desc, date: g.date, updated: g.updatedAt ? g.updatedAt.slice(0, 10) : undefined, body: g.body, auto: true }, quiet); },
     unpublish: slug => seoMount.removeGuide(slug),
+    indexNow: paths => seoMount.pingPaths(paths),
+    // The pages to keep in Google: those with search impressions first (Search Console, 90 days), then the main pages,
+    // templates and tools, and every guide.
+    priorityPages: async (gsc, { guides }) => {
+      const out = new Map(), add = (p, demand, why) => { if (!seoMount.paths.includes(p) && !['/', '/app'].includes(p)) return; const o = out.get(p); if (o) o.demand += demand || 0; else out.set(p, { path: p, title: titleOf(p), demand: demand || 0, why }); };
+      try { const rows = await gsc.rows(new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)); rows.forEach(x => { const p = gsc.pathOf(x.page); if (p) add(p, x.impr, 'shown in search'); }); } catch (e) { console.error('growth: search demand: ' + e.message); }
+      ['/', '/how-it-works', '/pricing', '/faq', '/example-report', '/buy', '/agents', '/landlords', '/guides', '/checklists', '/inventory-template', '/check-out-report-template', '/inspection-report-template', '/inventory-clerk', '/inventory-cost-calculator', '/mid-term-inspection', '/certificates', '/property-report', '/inventory-companies', '/inventory-for-self-managing-landlords', '/inventory-software-for-letting-agents', '/inventory-app-for-landlords', '/tenant-self-check-in', '/us', '/inventory-reports'].forEach(p => add(p, 0, 'main page'));
+      seoMount.guides().forEach(g => add('/guides/' + g.slug, 0, 'guide'));
+      return [...out.values()].sort((x, y) => y.demand - x.demand).slice(0, 400);
+    },
     layout: (req, o) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(o.title)} · DIY Inventory</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;800&display=swap" rel="stylesheet"><style>body{margin:0;background:#F5F7FA;font-family:Geist,Inter,system-ui,sans-serif;padding:20px 16px 60px}</style></head><body>${o.html}</body></html>`
   }));
   seoMount.setLinkify(growth.linkify);
