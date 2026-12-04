@@ -657,7 +657,17 @@ if (PAYWALL) {
     const startK = ['checkin', 'checkout', 'inspection'].includes(req.query.start) ? req.query.start : '';
     const addrQ = startK && typeof req.query.address === 'string' && req.query.address.trim() ? '&address=' + encodeURIComponent(req.query.address.replace(/\s+/g, ' ').trim().slice(0, 200)) : '';
     const fromQ = startK && /^[a-f0-9]{32}$/i.test(String(req.query.from || '')) ? '&from=' + String(req.query.from).toLowerCase() : '';   // a mid-term link based on an earlier report
-    const brandQ = startK === 'inspection' && typeof req.query.brand === 'string' && req.query.brand.trim() ? '&brand=' + encodeURIComponent(req.query.brand.replace(/[^\w &.'’-]/g, '').trim().slice(0, 40)) : '';   // the agency name, so a branded inspection link shows it instead of "DIY Inventory"
+    // A branded inspection: the agency name, so the app shows it instead of "DIY Inventory". Taken from the link's own
+    // &brand= when given, else looked up from the tenant-link token itself — so ANY inspection link for an agent token
+    // is branded, even one without &brand=. Never brands a check-in / inventory link.
+    let brandName = '';
+    if (startK === 'inspection') {
+      brandName = (typeof req.query.brand === 'string' && req.query.brand.trim())
+        ? req.query.brand
+        : ((reports.agentByToken(String(req.query.access || '').trim()) || {}).brand || '');
+      brandName = String(brandName).replace(/[^\w &.'’-]/g, '').trim().slice(0, 40);
+    }
+    const brandQ = brandName ? '&brand=' + encodeURIComponent(brandName) : '';
     const startQ = startK ? '?start=' + startK + addrQ + fromQ + brandQ : '';
     if (reports.isOwner(req)) return isRoot ? (req.query.access ? res.redirect(302, '/app' + startQ) : res.type('html').send(sitePage('home', req))) : next(); // the owner (signed in to /admin) needs no paid link
     const isApp = /^\/app\/?$/.test(req.path);
