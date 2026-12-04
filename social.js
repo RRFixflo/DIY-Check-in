@@ -113,7 +113,7 @@ function mount(app, ctx){
     if (!files.length) throw new Error('no media on this item');
     let cid;
     if (isVideo(files[0])) {
-      cid = (await post(U + '/media', { media_type: 'REELS', video_url: mediaUrl(files[0]), caption: cap, share_to_feed: 'true', access_token: tok })).id;
+      cid = (await post(U + '/media', Object.assign({ media_type: 'REELS', video_url: mediaUrl(files[0]), caption: cap, share_to_feed: 'true', access_token: tok, thumb_offset: '400' }, /^made\//.test(files[0]) && fs.existsSync(path.join(DIR, files[0].replace(/\.mp4$/, '-cover.jpg'))) ? { cover_url: mediaUrl(files[0].replace(/\.mp4$/, '-cover.jpg')) } : {}))).id;
       await waitReady(tok, cid);
     } else if (files.length === 1) {
       cid = (await post(U + '/media', { image_url: mediaUrl(files[0]), caption: cap, access_token: tok })).id;

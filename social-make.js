@@ -96,6 +96,7 @@ function create(cfg){
     const D = Math.max(3.6, Math.min(12, voice ? (secs + 1.4 + (n - 1) * 0.5) / n : 3.6)), frames = Math.round(D * 30);   // long enough for the whole voiceover after the cross-fades
     try {
       for (let i = 0; i < n; i++) await slide(slides[i], i, n, photoFor(state), path.join(tmp, i + '.jpg'));
+      fs.copyFileSync(path.join(tmp, '0.jpg'), file.replace(/\.mp4$/, '-cover.jpg'));   // the Reel's cover on Instagram: its first slide, never a blank frame
       const args = ['-y'];
       for (let i = 0; i < n; i++) args.push('-i', path.join(tmp, i + '.jpg'));   // one picture each; zoompan makes the frames
       if (voice) args.push('-i', voice); else args.push('-f', 'lavfi', '-t', String(n * D), '-i', 'anullsrc=r=48000:cl=stereo');
