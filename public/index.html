@@ -5832,9 +5832,13 @@ function render(){
 // brand (an inspection link a tenant opens should say "Midterm inspection", not "DIY Inventory").
 function updateBrandLabel(){
   try {
-    const t = (state && state.meta && state.meta.inspectionType) || (typeof pendingSetup !== 'undefined' && pendingSetup && pendingSetup.inspectionType) || '';
+    const ps = (typeof pendingSetup !== 'undefined' && pendingSetup) ? pendingSetup : {};
+    const metaT = (state && state.meta && state.meta.inspectionType) || '';
+    // On the setup screen the committed meta still defaults to "Check-In", so trust the pending type there; once the
+    // report has started, the committed type is authoritative.
+    const t = (state && state.view === 'setup') ? (ps.inspectionType || metaT) : (metaT || ps.inspectionType) || '';
     const insp = /Interim|Renewal/.test(t);
-    const brand = String((state && state.meta && state.meta.brand) || (typeof pendingSetup !== 'undefined' && pendingSetup && pendingSetup.brand) || '').trim();
+    const brand = String((state && state.meta && state.meta.brand) || ps.brand || '').trim();
     // A branded inspection link (e.g. Residential Realtors) shows the agency's name, not "DIY Inventory".
     const label = insp && brand ? brand : (/Interim/.test(t) ? 'Midterm inspection' : /Renewal/.test(t) ? 'Renewal inspection' : 'DIY Inventory');
     const bt = document.querySelector('.bt');
