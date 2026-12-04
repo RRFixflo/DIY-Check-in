@@ -548,6 +548,10 @@ seoOverride = seoAuto.override;
 require('./marketing').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml, aiEnabled: !!anthropic,
   ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extractJson, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
 
+// Automatic Instagram posting: posts the brand's images/carousels/Reels to the connected IG account on a
+// schedule, through Instagram's official Graph API. Dormant until connected AND switched on. social.js.
+require('./social').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml });
+
 // Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
 // hour, ntfy) with the report's address, the screen they're on, what's left and a link to their backup on /admin.
 app.post('/api/help', express.json({ limit: '32kb' }), (req, res) => {
