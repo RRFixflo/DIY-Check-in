@@ -865,29 +865,16 @@ var se=_g('signemail');if(se)se.onclick=function(){location.href='mailto:?subjec
   // a WhatsApp / text message the owner sends) carries /continue/<backup key>, which opens that report on any phone or
   // computer where it was left (the backup brings it back, with its photos), with the link or code they had.
   const remindLink = (req, key) => (PUBLIC_URL || (req.protocol + '://' + req.get('host'))) + '/continue/' + key;
-  const remindText = (s, name) => {
-    const m = s.meta || {}, type = String(m.inspectionType || 'check-in').toLowerCase();
+  // The reminder's words: what's still to do, each with its own link that opens the app straight on that item
+  // (left.js; /continue/<key>?go=…), then the link to carry on where they left off.
+  const remindText = (s, name, link) => {
+    const m = s.meta || {}, type = String(m.inspectionType || 'check-in').toLowerCase(), L = require('./left').leftItems(s);
+    const shown = L.slice(0, 10), more = L.length - shown.length;
     return [name ? 'Hi ' + name.split(' ')[0] + ',' : 'Hi,', '',
       'Just a reminder that your ' + type + ' report for ' + (m.address || 'the property') + ' isn’t finished yet.',
-      'Everything you’ve done so far is saved. Tap the link below to carry on where you left off, then sign and finish it.', '',
-      ...(left => left.length ? ['Still to do:', ...left.map(x => '- ' + x), '', 'In the app, the “📋 What’s left” button takes you straight to each one.', ''] : [])(leftOf(s))].join('\n');
-  };
-  // What a backup still needs, in plain words, for the reminder emails (the app's whatsLeft(), shortened).
-  const leftOf = s => {
-    const out = [], P = s.property || {};
-    try {
-      if (!((P.exterior || {}).photos || []).length) out.push('A photo of the front of the property');
-      (s.rooms || []).forEach(r => {
-        const items = (r.items || []).filter(i => !i.notApplicable);
-        const noPhoto = items.filter(i => !(i.photos || []).length).map(i => i.label), noCond = items.filter(i => (i.photos || []).length && !i.condition).map(i => i.label);
-        const list = (a, n) => a.slice(0, n).join(', ') + (a.length > n ? ' and ' + (a.length - n) + ' more' : '');
-        if (noPhoto.length) out.push(r.name + ': photograph ' + list(noPhoto, 4) + ' (or mark “Not in this property”)');
-        if (noCond.length) out.push(r.name + ': choose the condition of ' + list(noCond, 4));
-        if (!((r.condition || {}).cleanliness)) out.push(r.name + ': choose how clean the room is');
-      });
-      if (!s.signatureDataUrl) out.push('Sign it on the Review & sign screen');
-    } catch (e) {}
-    return out.slice(0, 12);
+      'Everything you’ve done so far is saved.' + (L.length ? ' ' + (L.length === 1 ? 'There’s one thing left' : 'There are ' + L.length + ' things left') + ' before you can finish it. Tap any of them to go straight to it:' : ' Tap the link below to carry on, then sign and finish it.'), '',
+      ...(L.length ? [...shown.map(x => '- ' + (x.room ? x.room + ': ' : '') + x.t + (link ? '\n  ' + link + '?go=' + encodeURIComponent(x.go) : '')), ...(more > 0 ? ['- and ' + more + ' more (the app shows them all)'] : []), ''] : []),
+      ...(link ? ['Or carry on where you left off:', link] : [])].join('\n');
   };
   app.get('/continue/:key', (req, res) => {
     const key = String(req.params.key).toLowerCase();
@@ -899,7 +886,8 @@ var se=_g('signemail');if(se)se.onclick=function(){location.href='mailto:?subjec
     if (b.s._token && !accessToken(req) && /^[\w-]{12,40}$/.test(b.s._token)) cookies.push('diy_access=' + b.s._token + '; Path=/; Max-Age=' + 200 * 86400 + '; HttpOnly; Secure; SameSite=Lax');
     res.setHeader('Set-Cookie', cookies);
     try { const now = drafts.all().find(d => d.key === key); if (now) drafts.saveState(key, { _remindOpened: new Date().toISOString() }); } catch (e) {}
-    res.redirect(302, '/app?resume=' + key);
+    const go = String(req.query.go || '');
+    res.redirect(302, '/app?resume=' + key + (require('./left').validGo(go) ? '&go=' + encodeURIComponent(go) : ''));
   });
   // QR code for the "continue on your phone" hand-off (a report started on a computer, finished on the phone where the
   // camera is). It only ever encodes this site's own /continue/<key> link, so scanning it opens that backup where it was
@@ -924,7 +912,7 @@ var se=_g('signemail');if(se)se.onclick=function(){location.href='mailto:?subjec
     const s = b.s, m = s.meta || {}, link = remindLink(req, key);
     let buyer = ''; try { buyer = s._token ? require('./purchases').emailFor(s._token) : ''; } catch (e) {}
     const emails = [...new Set([m.copyEmail, buyer].concat((s._reminders || []).map(x => x.to)).filter(e => EMAIL_RE.test(String(e || ''))))];
-    const name = m.inspectorName || '', text = remindText(s, name) + '\n' + link;
+    const name = m.inspectorName || '', text = remindText(s, name, link);
     const sent = (s._reminders || []).slice().reverse().map(x => '<li>' + esc(whenTxt(x.at)) + ' · ' + esc(x.via) + (x.to ? ' to ' + esc(x.to) : '') + '</li>').join('');
     const msg = { sent: '✓ Reminder emailed.', noemail: 'Enter a valid email address.', off: 'Email isn’t switched on (RESEND_API_KEY isn’t set). Use WhatsApp, a text or Copy instead.', fail: 'The email didn’t go: ' + clip(req.query.e, 200) }[req.query.m] || '';
     res.type('html').send(`<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Remind to finish</title>
@@ -958,7 +946,7 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
     if (!EMAIL_RE.test(to)) return res.redirect(303, back + 'noemail');
     if (!RESEND_API_KEY) return res.redirect(303, back + 'off');
     const m = b.s.meta || {}, link = remindLink(req, key);
-    let text = String(body.msg || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 3000) || (remindText(b.s, m.inspectorName) + '\n' + link);
+    let text = String(body.msg || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 3000) || remindText(b.s, m.inspectorName, link);
     if (!text.includes(link)) text += '\n\n' + link;
     try {
       const resp = await fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(20000),
@@ -1005,7 +993,7 @@ document.getElementById('cp').addEventListener('click',function(){var b=this;(na
         const to = [m.copyEmail, buyer].map(e => String(e || '').trim().toLowerCase()).find(e => EMAIL_RE.test(e));
         if (!to) continue;
         const link = PUBLIC_URL.replace(/\/+$/, '') + '/continue/' + key;
-        const text = remindText(s, m.inspectorName) + '\n' + link;
+        const text = remindText(s, m.inspectorName, link);
         try {
           const resp = await fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(20000),
             headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },

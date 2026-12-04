@@ -5905,11 +5905,26 @@ function nextStep(){
   }
   try { new Function(x.go)(); } catch (e) { console.error(e); }
 }
-function openLeft(){
+// A reminder email's link (/continue/<key>?go=…, made by left.js on the server) names one thing to fix: open the app on it.
+let pendingGo = '';
+function applyGo(g){
+  const m = /^(review|details|[\w-]{1,40})(?:\.([\w-]{1,80}))?$/.exec(String(g || '')); if (!m) return false;
+  if (m[1] === 'review') goLeft('review', '', m[2] || '');
+  else if (m[1] === 'details') goLeft('details');
+  else if (state.rooms.some(r => r.id === m[1])) goLeft('capture', m[1], m[2] || '');
+  else return false;
+  return true;
+}
+// Coming back to an unfinished report: what's left is shown straight away (once per visit), each line a button to it.
+function welcomeBackLeft(){
+  try { if (sessionStorage.getItem('diyLeftShown')) return; sessionStorage.setItem('diyLeftShown', '1'); } catch (e) {}
+  if (['capture', 'details', 'review'].includes(state.view) && !state.finalizedAt && whatsLeft().length) openLeft(true);
+}
+function openLeft(welcome){
   const L = whatsLeft(); let box = document.getElementById('leftBox');
   if (!box) { box = document.createElement('div'); box.id = 'leftBox'; box.className = 'example-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.onclick = e => { if (e.target === box) closeLeft(); }; document.body.appendChild(box); }
   let last = null;
-  box.innerHTML = `<div class="example-card"><div class="example-head"><strong>${L.length ? 'What’s left to do · ' + L.length : 'All done'}</strong><button type="button" class="btn-ghost" onclick="closeLeft()" aria-label="Close">✕</button></div>
+  box.innerHTML = `<div class="example-card"><div class="example-head"><strong>${L.length ? (welcome === true ? 'Welcome back · ' + L.length + ' thing' + (L.length === 1 ? '' : 's') + ' left before you can finish' : 'What’s left to do · ' + L.length) : 'All done'}</strong><button type="button" class="btn-ghost" onclick="closeLeft()" aria-label="Close">✕</button></div>
     ${L.length ? `<p class="type-note" style="margin-top:0">Tap one to go straight to it.</p><ul class="left-list">${L.map(x => { const h = x.room && x.room !== last ? `<li class="left-h">${escapeHtml(x.room)}</li>` : ''; last = x.room; return h + `<li><button type="button" onclick="${x.go}">${escapeHtml(x.t)}<span>›</span></button></li>`; }).join('')}</ul>`
       : `<p>Everything is done. Go to <b>Review &amp; sign</b> and tap Finish.</p><div class="btn-row"><button type="button" class="btn btn-primary" onclick="goLeft('review','','finishBtn')">Review &amp; sign</button></div>`}</div>`;
   box.classList.remove('hidden');
@@ -6022,6 +6037,7 @@ try { if (!sessionStorage.getItem('diy-human')) { let hs = false; const hum = ()
     // A reminder link (/continue/<key> → /app?resume=<key>): that report is opened here from its online backup.
     {
       const rk = String(new URLSearchParams(location.search).get('resume') || '');
+      pendingGo = String(new URLSearchParams(location.search).get('go') || '');
       if (/^[a-f0-9]{32}$/.test(rk)) {
         history.replaceState(null, '', location.pathname);
         if (!(saved && saved.draftKey === rk)) {
@@ -6047,6 +6063,8 @@ try { if (!sessionStorage.getItem('diy-human')) { let hs = false; const hum = ()
       if (!state.earlier) state.rooms = walkOrder(state.rooms);
       render();
       restoreScroll();
+      // Straight to the thing a reminder link named, else the list of what's left (once per visit).
+      setTimeout(() => { if (!(pendingGo && applyGo(pendingGo))) welcomeBackLeft(); pendingGo = ''; }, 350);
     }
   } catch (err) {
     console.error('Inventory app failed to check for a saved draft:', err);
