@@ -67,6 +67,15 @@ SELECT ?ptype (COUNT(?tx) AS ?n) (AVG(?amount) AS ?avg) WHERE {
   const place = p => p.slug === 'city-of-london' ? 'the City of London' : p.name;
   const kind = p => p.london ? 'London borough' : [p.official !== p.name ? p.official : '', p.type === 'district' ? (p.county || p.region) : p.region].filter(Boolean).join(' · ');
   const Place = p => p.name.replace(/^the /, '');
+  // The towns people search for in this council area ("inventory clerk high wycombe" for Buckinghamshire): the main
+  // town, then the researched neighbourhoods, leaving out any that are just the area's own name.
+  const townsOf = p => { const seen = new Set([Place(p).toLowerCase(), p.official.toLowerCase()]), out = [];
+    [p.town].concat((D[p.slug].neighbourhoods || []).map(h => h && h.name)).forEach(t => { t = String(t || '').trim(); const k = t.toLowerCase(); if (t && t.length <= 24 && !/[()\/&]|\bcentre\b|\btown$|\band\b/i.test(t) && ![...seen].some(x => k.includes(x))) { seen.add(k); out.push(t); } });
+    return out; };
+  // Hub title: up to two towns in brackets while it stays a sensible length.
+  const hubTitle = p => { const base = 'Inventory clerk in ' + Place(p), end = '? Do your own inventory for £29.99', t = townsOf(p);
+    for (let n = Math.min(2, t.length); n > 0; n--) { const s = base + ' (' + t.slice(0, n).join(', ') + ')? Do your own for £29.99'; if (s.length <= 78) return s; }
+    return base + end; };
   const url = (p, sub) => BASE_PATH + '/' + p.slug + (sub ? '/' + sub : '');
   const src = (o, label) => o && o.source ? ` <a class="src" href="${e(o.source)}" rel="nofollow noopener" target="_blank">${e(label || 'Source')}</a>` : '';
   const big = t => { const m = /£[\d,.]+(?:\s?(?:m|k))?|\d+(?:\.\d+)?%/.exec(t || ''); return m ? m[0] : ''; };
@@ -120,7 +129,7 @@ ${d.neighbourhoods && d.neighbourhoods.length ? `<section style="padding-top:0">
   <a class="card feature" style="text-decoration:none;color:inherit" href="/property-report"><h3>Free property report</h3><p>EPC, sold prices, crime, flood risk and rental yield for any ${e(P)} postcode.</p></a>
 </div></div></section>
 ${faqHtml('Inventories in ' + P + ': questions', qs)}${near(p, d, '')}${final(p, 'Start your ' + P + ' inventory today, on your phone. It’s free until you download it.')}`;
-    return pg(p, '', 'Inventory clerk in ' + P + '? Do your own inventory for £29.99', 'Inventories, check-ins and check-outs in ' + w + ', done on your phone for £29.99. Local rents, sold prices, landlord licensing and what to check in ' + P + ' homes.', body,
+    return pg(p, '', hubTitle(p), 'Inventories, check-ins and check-outs in ' + w + (townsOf(p).length ? ' (' + townsOf(p).slice(0, 3).join(', ') + ')' : '') + ', done on your phone for £29.99. Local rents, sold prices, landlord licensing and what to check in ' + P + ' homes.', body,
       ld(p, '', '', qs, base => [{ '@type': 'Service', name: 'Inventory and check-in reports in ' + P, serviceType: 'Property inventory and inspection report', provider: { '@id': base + '/#org' }, areaServed: { '@type': 'AdministrativeArea', name: p.official.replace(/^the /, ''), containedInPlace: p.london ? { '@type': 'City', name: 'London' } : { '@type': 'AdministrativeArea', name: p.county || p.region } }, offers: { '@type': 'Offer', price: '29.99', priceCurrency: 'GBP' } }]));
   }
 
@@ -205,7 +214,7 @@ ${faqHtml(P + ' postcodes: questions', qs)}${near(p, d, 'neighbourhoods')}${fina
     app.get([url(p, 'tenants'), url(p, 'tenants') + '/'], send(() => tenants(p)));
     app.get([url(p, 'neighbourhoods'), url(p, 'neighbourhoods') + '/'], send(() => hoods(p)));
   });
-  return { slugs: list.map(p => p.slug), areas: list, paths: [].concat(...list.map(p => [url(p), url(p, 'landlords'), url(p, 'tenants'), url(p, 'neighbourhoods')])), bodies: list.map(p => JSON.stringify(D[p.slug])) };
+  return { slugs: list.map(p => p.slug), areas: list, towns: Object.fromEntries(list.map(p => [p.slug, townsOf(p)])), url, paths: [].concat(...list.map(p => [url(p), url(p, 'landlords'), url(p, 'tenants'), url(p, 'neighbourhoods')])), bodies: list.map(p => JSON.stringify(D[p.slug])) };
 }
 
 module.exports = { mount };

@@ -373,6 +373,7 @@ function faqLd(body){
   return qs.length ? [{ '@type': 'FAQPage', mainEntity: qs.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: x.a } })) }] : [];
 }
 let seoOverride = pg => pg;   // seoauto.js: titles tuned from Search Console
+let popularAreas = () => '';   // the home page's "Popular areas" (area hubs not in Google yet, most searched first)
 function renderPage(pg, req, notice){
   pg = seoOverride(pg);
   notice = notice || turnstile.retryNotice(req);   // back from a form whose security check failed
@@ -381,7 +382,7 @@ function renderPage(pg, req, notice){
   // in the UK, Cobh's houses in Ireland, an American house in the US and Canada, a modern home in Australia / NZ, a villa in the UAE and Gulf, a neutral house elsewhere. No header (robots, local): the UK one.
   const cc = String((req.query && req.query.country) || req.headers['cf-ipcountry'] || 'GB').toUpperCase();
   const heroImg = /^(GB|UK|JE|GG|IM)$/.test(cc) ? 'uk' : cc === 'IE' ? 'ie' : /^(US|CA)$/.test(cc) ? 'us' : /^(AU|NZ)$/.test(cc) ? 'au' : /^(AE|SA|QA|KW|BH|OM)$/.test(cc) ? 'ae' : 'world';
-  const fill = t => t.split('{{HERO_IMG}}').join('/img/hero-home-' + heroImg + '.webp').replace(/\{\{PRICE_(gas|eicr|epc)\}\}/g, (m, g) => certs.priceText(g)).split('{{BUY_URL}}').join(escHtml(BUY_URL)).split('{{EXAMPLE_URL}}').join('/example-report').split('{{USD}}').join(fx.usd(29.99));
+  const fill = t => t.split('{{HERO_IMG}}').join('/img/hero-home-' + heroImg + '.webp').replace(/\{\{PRICE_(gas|eicr|epc)\}\}/g, (m, g) => certs.priceText(g)).split('{{BUY_URL}}').join(escHtml(BUY_URL)).split('{{EXAMPLE_URL}}').join('/example-report').split('{{USD}}').join(fx.usd(29.99)).split('{{POPULAR_AREAS}}').join(popularAreas());
   // Visitors in the US (Cloudflare's country header) are pointed to the US pages, on every page that isn't already one.
   const usVisitor = !notice && pg.lang !== 'en-US' && String(req.headers['cf-ipcountry'] || '').toUpperCase() === 'US' && !/^\/(account|buy|app)/.test(pg.path || '');
   // People in the US see the price in dollars too (“$39 (£29.99)”); the card is still charged £29.99. Not robots, so pages are indexed in pounds.
@@ -508,14 +509,36 @@ seoOverride = seoAuto.override;
     // templates and tools, and every guide.
     priorityPages: async (gsc, { guides }) => {
       const out = new Map(), add = (p, demand, why) => { if (!seoMount.paths.includes(p) && !['/', '/app'].includes(p)) return; const o = out.get(p); if (o) o.demand += demand || 0; else out.set(p, { path: p, title: titleOf(p), demand: demand || 0, why }); };
-      try { const rows = await gsc.rows(new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)); rows.forEach(x => { const p = gsc.pathOf(x.page); if (p) add(p, x.impr, 'shown in search'); }); } catch (e) { console.error('growth: search demand: ' + e.message); }
+      let rows = []; try { rows = await gsc.rows(new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10), new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)); rows.forEach(x => { const p = gsc.pathOf(x.page); if (p) add(p, x.impr, 'shown in search'); }); } catch (e) { console.error('growth: search demand: ' + e.message); }
+      // Area hubs: a search like "inventory clerk high wycombe" or "property inventory clapham" counts for the hub
+      // whose area, main town or neighbourhood it names (Buckinghamshire, Wandsworth), even when Google showed another page.
+      const H = locMount.hubs || { areas: [], towns: {} }, names = [];
+      H.areas.forEach(a => { [a.name, a.official, a.slug.replace(/-/g, ' ')].forEach(n => names.push([n, a, 0])); (H.towns[a.slug] || []).forEach(n => names.push([n, a, 1])); });
+      names.forEach(x => { x[0] = String(x[0] || '').toLowerCase().replace(/^the /, ''); }); names.sort((x, y) => y[0].length - x[0].length || x[2] - y[2]);
+      rows.forEach(x => {
+        const q = ' ' + String(x.query || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+        if (!/inventor|check ?in|check ?out|clerk|inspection/.test(q) || /gas|eicr|epc|electric/.test(q)) return;
+        const hit = names.find(([n]) => q.includes(' ' + n + ' ')); if (hit) add(H.url(hit[1]), x.impr, 'searched');
+      });
       ['/', '/how-it-works', '/pricing', '/faq', '/example-report', '/buy', '/agents', '/landlords', '/guides', '/checklists', '/inventory-template', '/check-out-report-template', '/inspection-report-template', '/inventory-clerk', '/inventory-cost-calculator', '/mid-term-inspection', '/certificates', '/property-report', '/inventory-companies', '/inventory-for-self-managing-landlords', '/inventory-software-for-letting-agents', '/inventory-app-for-landlords', '/tenant-self-check-in', '/us', '/inventory-reports'].forEach(p => add(p, 0, 'main page'));
       seoMount.guides().forEach(g => add('/guides/' + g.slug, 0, 'guide'));
-      return [...out.values()].sort((x, y) => y.demand - x.demand).slice(0, 400);
+      H.areas.forEach(a => add(H.url(a), 0, 'area page'));
+      certPaths.filter(p => p !== '/certificates').forEach(p => add(p, 0, 'borough certificates'));
+      return [...out.values()].sort((x, y) => y.demand - x.demand).slice(0, 700);
     },
     layout: (req, o) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escHtml(o.title)} · DIY Inventory</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;800&display=swap" rel="stylesheet"><style>body{margin:0;background:#F5F7FA;font-family:Geist,Inter,system-ui,sans-serif;padding:20px 16px 60px}</style></head><body>${o.html}</body></html>`
   }));
   seoMount.setLinkify(growth.linkify);
+  // Home page: 12 area hubs. The ones Google hasn't indexed yet with the most searches first, then a daily turn round
+  // the rest, so over a few weeks every hub is linked from the most-crawled page.
+  popularAreas = () => {
+    const H = locMount.hubs; if (!H || !H.areas.length) return '';
+    const by = {}; H.areas.forEach(a => { by[H.url(a)] = a; });
+    const pick = []; try { growth.popular(40).forEach(p => { if (by[p.path] && pick.length < 6 && !pick.includes(by[p.path])) pick.push(by[p.path]); }); } catch (e) {}
+    const day = Math.floor(Date.now() / 864e5), all = H.areas.slice().sort((x, y) => x.slug.localeCompare(y.slug));
+    for (let i = 0; pick.length < 12 && i < all.length; i++) { const a = all[(day * 7 + i) % all.length]; if (!pick.includes(a)) pick.push(a); }
+    return `<section id="areas" style="padding-top:0"><div class="wrap"><div class="sec-head"><span class="kicker">Near you</span><h2>Inventories in your area</h2><p>Local rents, licensing and what to check at a check-in, council by council.</p></div><p style="text-align:center;line-height:2.4">${pick.map(a => `<a class="btn ghost sm" style="margin:0 4px" href="${H.url(a)}">${escHtml(a.name.replace(/^the /, ''))}${(H.towns[a.slug] || [])[0] ? ' · ' + escHtml(H.towns[a.slug][0]) : ''}</a>`).join('')}</p><p style="text-align:center;margin-top:10px"><a class="btn ghost" href="/inventory-reports">All areas</a></p></div></section>`;
+  };
   const prevOverride = seoOverride;
   seoOverride = pg => { pg = prevOverride(pg); const t = pg && pg.path ? growth.override(pg.path) : null; return t ? Object.assign({}, pg, t) : pg; };
   reports.addAdminSection(() => `<details class="codes" id="growth"><summary>🌱 Growth engine</summary><p class="sub" style="margin-top:10px">Keyword research and the content calendar, pages to refresh, AI visibility, link outreach and social versions of each article.</p><p><a class="btn" href="/admin/growth">Open the growth engine →</a></p></details>`);

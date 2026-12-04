@@ -496,7 +496,7 @@ ${group('South Africa', by(p => p.nation === 'za'))}
   const send = pg => (req, res) => res.type('html').send(renderPage(pg, req));
   app.get([BASE_PATH, BASE_PATH + '/'], send(index()));
   PLACES.filter(p => !hubs.slugs.includes(p.slug)).forEach(p => app.get([BASE_PATH + '/' + p.slug, BASE_PATH + '/' + p.slug + '/'], (req, res) => res.type('html').send(renderPage(page(p), req))));
-  return { paths: [BASE_PATH].concat(PLACES.filter(p => !hubs.slugs.includes(p.slug)).map(p => BASE_PATH + '/' + p.slug), hubs.paths, us.paths), bodies: (hubs.bodies || []).concat(us.bodies) };
+  return { hubs, paths: [BASE_PATH].concat(PLACES.filter(p => !hubs.slugs.includes(p.slug)).map(p => BASE_PATH + '/' + p.slug), hubs.paths, us.paths), bodies: (hubs.bodies || []).concat(us.bodies) };
 }
 
 module.exports = { mount, PLACES };
