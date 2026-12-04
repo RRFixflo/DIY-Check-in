@@ -66,8 +66,10 @@ function mount(app, ctx){
   const fmt = t => { try { return new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); } catch (e) { return ''; } };
   const ownerOk = req => isOwner(req) && (() => { const o = String(req.get('origin') || req.get('referer') || ''); try { return !o || new URL(o).host === req.get('host'); } catch (x) { return false; } })();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const library = () => { try { return fs.readdirSync(LIBDIR).filter(f => /\.(jpe?g|mp4|mov)$/i.test(f)).sort(); } catch (e) { return []; } };
-  const mediaUrl = f => (PUBLIC_BASE || '') + '/social/' + encodeURIComponent(f);
+  // retired.json: pictures already posted (by hand or before this poster), never used again.
+  const retired = () => { try { return new Set(JSON.parse(fs.readFileSync(path.join(LIBDIR, 'retired.json'), 'utf8'))); } catch (e) { return new Set(); } };
+  const library = () => { try { const r = retired(); return fs.readdirSync(LIBDIR).filter(f => /\.(jpe?g|mp4|mov)$/i.test(f) && !r.has(f)).sort(); } catch (e) { return []; } };
+  const mediaUrl = f => (PUBLIC_BASE || '') + '/social/' + String(f).split('/').map(encodeURIComponent).join('/');
 
   // ---- Instagram Graph API ----------------------------------------------------------------
   // Account: { tok (sealed), uid, username, at }. A system-user token never expires; a user token is long-lived (~60 days).
@@ -151,12 +153,12 @@ function mount(app, ctx){
   // refill(): when the queue is empty, the picture from the library that was posted longest ago (never-posted first,
   // none within 4 weeks) goes back in, with its caption rewritten by Claude when the AI is on (checked in code:
   // same facts and £ figures as the stored caption, the site's address kept, nothing on the banned list).
-  async function refill(s){
+  async function refill(s, kind){
     if (s.refill === false) return null;
-    const lib = library(); if (!lib.length) return null;
+    const lib = library().filter(f => !kind || (kind === 'reel') === isVideo(f)); if (!lib.length) return null;
     const last = Object.assign({}, s.lastPosted || {});
     (s.items || []).forEach(x => { const f = x.media && x.media[0], t = x.postedAt || (x.status === 'error' ? x.at : ''); if (f && t && (!last[f] || last[f] < t)) last[f] = t; });   // one Instagram refused waits 4 weeks too
-    const pick = lib.filter(f => !last[f] || Date.now() - new Date(last[f]).getTime() > REPOST_GAP).sort((a, b) => String(last[a] || '').localeCompare(String(last[b] || '')) || a.localeCompare(b))[0];
+    const pick = lib.filter(f => !last[f]).sort((a, b) => String(last[a] || '').localeCompare(String(last[b] || '')) || a.localeCompare(b))[0];
     if (!pick) return null;
     let caption = captionFor(pick), fresh = false;
     if (last[pick] && AI) { try { const c = await rewrite(caption); if (c) { caption = c; fresh = true; } } catch (e) { logLine(s, 'Caption writer: ' + e.message); } }
@@ -211,23 +213,70 @@ function mount(app, ctx){
       if ((x.status === 'queued' || x.status === 'error') && recent(t) && (!x.postedAt || x.postedAt < t)) { x.status = 'posted'; x.postedAt = t; x.already = true; x.err = ''; logLine(s, 'Already on Instagram (' + fmt(t) + '), so not posted again: ' + f); } });
   }
 
+  // Today's new post and Reel (social-make.js), written from these facts only.
+  const MAKER = AI ? require('./social-make').create({ dataDir: REPORTS_DIR, ai: AI, name: 'DIY Inventory', domain: DOMAIN,
+    audience: 'tenants moving in or out, landlords who let their own property, and small letting agents in the UK',
+    facts: [
+      'DIY Inventory: do your own property inventory, check-in, check-out or mid-term inspection report on your phone, in the browser; nothing to install.',
+      'Price: £29.99 per report. No subscription. Free to start; you pay when the report is finished.',
+      'Packs for landlords and agents with several properties: 10 reports for £249, 25 for £549, 50 for £999. Reports never expire.',
+      'An inventory clerk typically charges £100–£250 per visit and needs an appointment.',
+      'The in-app camera walks you round each room’s checklist and says what to photograph next; at least 8 photos per room.',
+      'The date and time are burned into every photo.',
+      'Gas, electricity and water meter readings with a photo of each meter; every set of keys recorded.',
+      'Each item gets a condition (like new, good, worn, poor); items not in the property can be marked as such.',
+      'The other side (tenant or landlord) checks the report and signs it on their own phone from a link.',
+      'A check-out started from the check-in shows what has changed, room by room, with photos side by side.',
+      'The finished report is a PDF, ready as soon as it is signed. It is made to be used as evidence for the deposit.',
+      'Landlords can pay and send the tenant a link: the tenant does the check-in and never sees a price.',
+      'The report is backed up online as you go, so nothing is lost if the phone dies.'
+    ].join('\n'),
+    rules: 'Never mention VAT. Never say it wins, proves or guarantees anything, or that any scheme, court or body approves or accepts it; say "made to be used as evidence". Never name another company. Never mention AI. No figures except those in the facts.',
+    banned: BANNED, pills: ['£29.99 · start free', '£29.99 · no subscription', 'Start free'], hashtags: '#DIYInventory #InventoryReport #Renting #Landlords #Tenants #Deposit',
+    photos: ['bathroom.webp', 'bedroom.webp', 'living.webp', 'kitchen.webp', 'hero-flat.webp', 'hero-home-uk.webp', 'cam-1.webp', 'cam-2.webp', 'cam-3.webp', 'cam-4.webp'].map(f => path.join(__dirname, 'public', 'img', f)),
+    brand: { ink: '#1B2B4B', pillBg: '#F1E4CF', pillFg: '#1B2B4B', kicker: '#F1E4CF', domain: DOMAIN,
+      logo: '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#F1E4CF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3.5 21 11"/><path d="M5 9.5V20h14V9.5"/><path d="m9 14 2.2 2.2L15.5 12"/></svg>' } }) : null;
+  app.use('/social/made', require('express').static(path.join(DIR, 'made'), { maxAge: '7d' }));
+
   // ---- Daily schedule ---------------------------------------------------------------------
   const londonDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
   const londonHour = () => parseInt(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour12: false, hour: '2-digit' }), 10) || 0;
+  // Every day: a post at s.hour (11:00) and a Reel at s.reelHour (18:00). For each: anything queued by hand first, then a
+  // library picture never posted before, then a brand-new one made today (social-make.js). SOCIAL_AUTO=off stops it,
+  // =on runs it even if the page's switch is off.
+  async function makeToday(s, kind){
+    if (!MAKER) return null;
+    if (s.makeFailAt && Date.now() - new Date(s.makeFailAt).getTime() < 3 * 3600e3) return null;
+    try {
+      const m = await MAKER.makeDaily(s, [kind]), it = m[kind];
+      const item = { id: crypto.randomBytes(8).toString('hex'), media: [it.media], caption: it.caption, status: 'queued', at: new Date().toISOString(), made: true, headline: it.headline };
+      s.items.unshift(item); s.makeFailAt = '';
+      logLine(s, 'Made today’s ' + (kind === 'reel' ? 'Reel' : 'post') + ': “' + it.headline + '”'); write(s);
+      return item;
+    } catch (e) { s.makeFailAt = new Date().toISOString(); logLine(s, 'Couldn’t make today’s ' + kind + ': ' + e.message); write(s); return null; }
+  }
   async function tick(){
     if (process.env.SOCIAL_AUTO === 'off') return;
     const s = read();
     await renew(s);
-    if (!s.enabled || !account()) return;
-    if (londonHour() < (s.hour || 11)) return;
-    if (s.lastDay === londonDay()) return;                 // one a day
-    try { await syncFromInstagram(s); write(s); } catch (e) { logLine(s, 'Couldn’t read the account’s posts, so nothing posted today: ' + e.message); write(s); return; }
-    let next = s.items.find(x => x.status === 'queued');
-    if (!next) next = await refill(s);
-    if (!next) return;
-    s.lastDay = londonDay(); write(s);                      // claim the day before posting (no double-post on a slow publish)
-    await postItem(s, next, 'Auto-posted');
-    write(s);
+    if (!(s.enabled || process.env.SOCIAL_AUTO === 'on') || !account()) return;
+    const hour = londonHour(), today = londonDay(), due = [];
+    if (hour >= (s.hour || 11) && s.lastDay !== today) due.push('post');
+    if (hour >= (s.reelHour || 18) && s.lastReelDay !== today) due.push('reel');
+    if (!due.length) return;
+    const gone = retired(); (s.items || []).forEach(x => { if (x.status === 'queued' && !x.made && gone.has((x.media || [])[0])) { x.status = 'posted'; x.already = true; x.postedAt = x.postedAt || new Date().toISOString(); logLine(s, 'Already posted by hand, so not posted again: ' + x.media[0]); } });
+    try { await syncFromInstagram(s); write(s); } catch (e) { logLine(s, 'Couldn’t read the account’s posts, so nothing posted: ' + e.message); write(s); return; }
+    for (const kind of due) {
+      const isK = x => (kind === 'reel') === isVideo((x.media || [])[0] || '');
+      let next = s.items.find(x => x.status === 'queued' && isK(x));
+      if (!next) next = await refill(s, kind);
+      if (!next) next = await makeToday(s, kind);
+      if (!next) continue;
+      if (kind === 'reel') s.lastReelDay = today; else s.lastDay = today;
+      write(s);                                              // claim the slot before posting (no double-post on a slow publish)
+      await postItem(s, next, 'Auto-posted');
+      write(s);
+    }
   }
   setTimeout(() => tick().catch(e => console.error('social tick:', e.message)), 4 * 60 * 1000).unref();
   setInterval(() => tick().catch(e => console.error('social tick:', e.message)), 30 * 60 * 1000).unref();
