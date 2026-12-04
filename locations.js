@@ -355,6 +355,8 @@ function mount(app, { renderPage, escHtml, REPORTS_DIR }){
   // local rules with sources, where renters get help, what the climate means for an inspection, universities, a
   // local fact) and, for US cities, official figures from the Census Bureau fetched by the live server (uscensus.js).
   const LOCAL = {};
+  // The neighborhoods researched for a US city, named in its description ("… in Austin, TX (Hyde Park, East Austin, Mueller)").
+  const hoodsOf = p => { const h = ((LOCAL[p.slug] || {}).neighborhoods || []).map(x => String(x && x.name || '').trim()).filter(n => n && n.length <= 24 && !/[()\/&]/.test(n)).slice(0, 3); return h.length ? ' (' + h.join(', ') + ')' : ''; };
   try { fs.readdirSync(path.join(__dirname, 'content', 'cities')).filter(f => f.endsWith('.json')).forEach(f => { try { LOCAL[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(__dirname, 'content', 'cities', f), 'utf8')); } catch (err) { console.error('cities: ' + f + ': ' + err.message); } }); } catch (err) {}
   const census = require('./uscensus');
   census.start(REPORTS_DIR, PLACES.filter(p => p.nation === 'us' && usState(p)).map(p => ({ slug: p.slug, name: p.name, code: usState(p).code })));
@@ -456,7 +458,7 @@ ${p.slug === 'london' ? `<section id="boroughs" style="padding-top:8px"><div cla
 </div></section>
 <div class="final"><div class="wrap"><div class="card"><h2>Ready when you have the keys</h2><p>Start your ${e(place)} ${e(N.thing)} today, on your phone. It’s free until you download it.</p><a class="btn" href="/app">Start free</a></div></div></div>`;
     return { key: 'locations', lang: p.nation === 'us' ? 'en-US' : undefined, path: BASE_PATH + '/' + p.slug, title: st ? seoTitle : seoTitle + ' · DIY Inventory', og: N.uk ? seoTitle : title,
-      desc: st ? 'Move-in and move-out inspections in ' + place + ', ' + st.code.toUpperCase() + ', for renters and landlords: dated photos of every room, signed PDF report. Free to start.' : 'Do your own ' + N.thing + ' and ' + N.checkout + ' report in ' + w + ' on your phone: dated photos, every item’s condition, signed by both sides, ready instantly. £29.99 per report, free to start.', body,
+      desc: st ? 'Move-in and move-out inspections in ' + place + ', ' + st.code.toUpperCase() + hoodsOf(p) + ', for renters and landlords: dated photos of every room, signed PDF report. Free to start.' : 'Do your own ' + N.thing + ' and ' + N.checkout + ' report in ' + w + ' on your phone: dated photos, every item’s condition, signed by both sides, ready instantly. £29.99 per report, free to start.', body,
       jsonld: base => [
         { '@type': 'Service', name: cap(N.report) + ' in ' + place, serviceType: 'Property inventory and inspection report', provider: { '@id': base + '/#org' },
           areaServed: { '@type': p.kind === 'borough' ? 'AdministrativeArea' : 'City', name: place, containedInPlace: { '@type': 'Country', name: N.country } },
@@ -480,7 +482,7 @@ ${group('Scotland', by(p => p.nation === 'scotland'))}
 ${group('Northern Ireland', by(p => p.nation === 'ni'))}
 ${group('Ireland', by(p => p.nation === 'ie'))}
 <div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 6px">United States</h3><p style="margin:0 0 10px"><a href="/us">Move-in and move-out inspections in all 50 states</a>, with each state’s security deposit law.</p><p style="margin:0;line-height:2.2">${us.states.map(q => `<a class="btn ghost sm" style="margin:0 6px 0 0" href="/us/${q.slug}">${e(q.name)}</a>`).join('')}</p></div>
-${group('United States: cities', by(p => p.nation === 'us'))}
+<div id="us"></div>${group('United States: cities', by(p => p.nation === 'us'))}
 ${group('Canada', by(p => p.nation === 'ca'))}
 ${group('Australia', by(p => p.nation === 'au'))}
 ${group('New Zealand', by(p => p.nation === 'nz'))}
@@ -496,7 +498,7 @@ ${group('South Africa', by(p => p.nation === 'za'))}
   const send = pg => (req, res) => res.type('html').send(renderPage(pg, req));
   app.get([BASE_PATH, BASE_PATH + '/'], send(index()));
   PLACES.filter(p => !hubs.slugs.includes(p.slug)).forEach(p => app.get([BASE_PATH + '/' + p.slug, BASE_PATH + '/' + p.slug + '/'], (req, res) => res.type('html').send(renderPage(page(p), req))));
-  return { hubs, paths: [BASE_PATH].concat(PLACES.filter(p => !hubs.slugs.includes(p.slug)).map(p => BASE_PATH + '/' + p.slug), hubs.paths, us.paths), bodies: (hubs.bodies || []).concat(us.bodies) };
+  return { hubs, usCities: PLACES.filter(p => p.nation === 'us').map(p => ({ path: BASE_PATH + '/' + p.slug, name: p.name, state: (usState(p) || {}).code || '', stateName: p.region })), usStates: (us.states || []).map(s => ({ path: '/us/' + s.slug, name: s.name, code: s.code })), paths: [BASE_PATH].concat(PLACES.filter(p => !hubs.slugs.includes(p.slug)).map(p => BASE_PATH + '/' + p.slug), hubs.paths, us.paths), bodies: (hubs.bodies || []).concat(us.bodies) };
 }
 
 module.exports = { mount, PLACES };
