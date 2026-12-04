@@ -368,10 +368,14 @@ app.get('/api/inspection-link', (req, res) => {
   if (!inspLinkLimiter(reports.clientIp(req))) return res.status(429).json({ ok: false, error: 'busy' });
   const token = String(req.query.token || req.query.access || '').trim();
   const address = String(req.query.address || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
-  if (!/^AGT-[A-Za-z0-9_-]{12,}$/.test(token) || !reports.agentByToken(token)) return res.status(404).json({ ok: false, error: 'unknown or invalid tenant-link token' });
+  const agent = /^AGT-[A-Za-z0-9_-]{12,}$/.test(token) ? reports.agentByToken(token) : null;
+  if (!agent) return res.status(404).json({ ok: false, error: 'unknown or invalid tenant-link token' });
+  // The tenant's inspection is branded with the tenant link's name (e.g. "Residential Realtors"), so the app shows the
+  // agency's name, not "DIY Inventory", and reads as an inspection.
+  const brand = String(agent.brand || agent.name || '').replace(/[^\w &.'’-]/g, '').trim().slice(0, 40);
   const base = PUBLIC_BASE || siteBase(req);
-  const url = base + '/?access=' + encodeURIComponent(token) + '&start=inspection' + (address ? '&address=' + encodeURIComponent(address) : '');
-  res.json({ ok: true, url, type: 'Interim Inspection', start: 'inspection' });
+  const url = base + '/?access=' + encodeURIComponent(token) + '&start=inspection' + (address ? '&address=' + encodeURIComponent(address) : '') + (brand ? '&brand=' + encodeURIComponent(brand) : '');
+  res.json({ ok: true, url, type: 'Interim Inspection', start: 'inspection', brand });
 });
 const VERIFY = [['google-site-verification', process.env.GOOGLE_SITE_VERIFICATION], ['msvalidate.01', process.env.BING_SITE_VERIFICATION]]
   .filter(([, v]) => v && String(v).trim()).map(([n, v]) => '<meta name="' + n + '" content="' + escHtml(String(v).trim()) + '">').join('\n');
@@ -653,7 +657,8 @@ if (PAYWALL) {
     const startK = ['checkin', 'checkout', 'inspection'].includes(req.query.start) ? req.query.start : '';
     const addrQ = startK && typeof req.query.address === 'string' && req.query.address.trim() ? '&address=' + encodeURIComponent(req.query.address.replace(/\s+/g, ' ').trim().slice(0, 200)) : '';
     const fromQ = startK && /^[a-f0-9]{32}$/i.test(String(req.query.from || '')) ? '&from=' + String(req.query.from).toLowerCase() : '';   // a mid-term link based on an earlier report
-    const startQ = startK ? '?start=' + startK + addrQ + fromQ : '';
+    const brandQ = startK === 'inspection' && typeof req.query.brand === 'string' && req.query.brand.trim() ? '&brand=' + encodeURIComponent(req.query.brand.replace(/[^\w &.'’-]/g, '').trim().slice(0, 40)) : '';   // the agency name, so a branded inspection link shows it instead of "DIY Inventory"
+    const startQ = startK ? '?start=' + startK + addrQ + fromQ + brandQ : '';
     if (reports.isOwner(req)) return isRoot ? (req.query.access ? res.redirect(302, '/app' + startQ) : res.type('html').send(sitePage('home', req))) : next(); // the owner (signed in to /admin) needs no paid link
     const isApp = /^\/app\/?$/.test(req.path);
     if (isApp && !req.query.access) return next();

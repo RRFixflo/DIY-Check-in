@@ -176,7 +176,7 @@ function reportFileOf(r){
   const signed = path.join(REPORTS_DIR, r.id + '.signed.pdf'), pdf = path.join(REPORTS_DIR, r.id + '.pdf');
   return fs.existsSync(signed) ? { file: signed, signed: true } : fs.existsSync(pdf) ? { file: pdf, signed: false } : null;
 }
-const agentByToken = t => { const a = agentFor(t); return a ? { name: a.name, email: a.email, credits: a.credits, uses: a.uses || 0, left: agentLeft(a), token: a.token } : null; };
+const agentByToken = t => { const a = agentFor(t); return a ? { name: a.name, brand: a.brand || a.name, email: a.email, credits: a.credits, uses: a.uses || 0, left: agentLeft(a), token: a.token } : null; };
 
 function useCode(code, address, req){
   if (req) logCode(req, 'report', code, address);
@@ -1783,7 +1783,7 @@ ${rows ? '<p class="sub" style="margin-top:12px">One-off codes made before:</p><
     const day = d => new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Europe/London' });
     const list = readAgents().slice().reverse();
     const inspMsg = 'Please carry out an inspection of the property using this link. It takes you room by room on your phone and sends it straight to me when it is done:\n\n';
-    const rows = list.map(a => { const insp = base + a.token + '&start=inspection'; return `<li><div style="flex:1;min-width:0"><strong>${esc(a.name)}</strong>
+    const rows = list.map(a => { const insp = base + a.token + '&start=inspection&brand=' + encodeURIComponent(a.brand || a.name || ''); return `<li><div style="flex:1;min-width:0"><strong>${esc(a.name)}</strong>
       ${a.credits != null ? `<div class="sub"><span class="pill ${agentLeft(a) ? 'sent' : ''}">Prepaid: ${agentLeft(a)} of ${a.credits} left</span> ${(a.packs || []).map(p => esc(p.credits + ' bought ' + day(p.at))).join(' · ')}${a.contact ? ' · ' + esc(a.contact) : ''}</div>
       <form method="post" action="/admin/agents/${esc(a.id)}/credits" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input name="add" type="number" min="-500" max="500" required placeholder="Add reports (e.g. 10, or -1)" style="width:200px"><button class="btn">Add</button></form>` : ''}
       <div class="sub">Made ${esc(day(a.createdAt))} · ${a.uses ? 'used for ' + a.uses + ' report' + (a.uses === 1 ? '' : 's') + ', last ' + esc(day(a.lastUsedAt)) + (a.lastUsedFor ? ' (' + esc(a.lastUsedFor) + ')' : '') : 'not used yet'}</div>
