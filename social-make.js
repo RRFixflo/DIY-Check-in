@@ -90,17 +90,50 @@ function create(cfg){
 
   async function renderReel(spec, state, file){
     const tmp = file + '.d'; fs.mkdirSync(tmp, { recursive: true });
-    const slides = spec.slides, n = slides.length, D = 3.6, frames = Math.round(D * 30);
+    const slides = spec.slides, n = slides.length;
+    let voice = '', secs = 0;
+    if (spec.voice) { voice = path.join(tmp, 'voice.mp3'); fs.writeFileSync(voice, spec.voice); secs = await duration(voice); if (!secs) voice = ''; }
+    const D = Math.max(3.6, Math.min(12, voice ? (secs + 1.4 + (n - 1) * 0.5) / n : 3.6)), frames = Math.round(D * 30);   // long enough for the whole voiceover after the cross-fades
     try {
       for (let i = 0; i < n; i++) await slide(slides[i], i, n, photoFor(state), path.join(tmp, i + '.jpg'));
       const args = ['-y'];
       for (let i = 0; i < n; i++) args.push('-i', path.join(tmp, i + '.jpg'));   // one picture each; zoompan makes the frames
-      args.push('-f', 'lavfi', '-t', String(D * n), '-i', 'anullsrc=r=48000:cl=stereo');
-      const f = slides.map((_, i) => `[${i}:v]scale=1188:2112,zoompan=z='min(zoom+0.0009,1.1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30,fade=t=in:st=0:d=0.25,fade=t=out:st=${(D - 0.25).toFixed(2)}:d=0.25,setsar=1[v${i}]`).join(';') + ';' + slides.map((_, i) => `[v${i}]`).join('') + `concat=n=${n}:v=1:a=0[v]`;
-      args.push('-filter_complex', f, '-map', '[v]', '-map', n + ':a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file);
+      if (voice) args.push('-i', voice); else args.push('-f', 'lavfi', '-t', String(n * D), '-i', 'anullsrc=r=48000:cl=stereo');
+      // Smooth motion: each slide is zoomed on a 3× copy (zoompan works in whole pixels, so zooming the full-size slide
+      // jitters), a gentle 6% push in or out (alternating), then the slides cross-fade into each other (XF seconds).
+      const XF = 0.5, total = n * D - (n - 1) * XF;
+      const f = slides.map((_, i) => `[${i}:v]scale=3240:5760:flags=lanczos,zoompan=z='${i % 2 ? `1.06-0.06*on/${frames}` : `1+0.06*on/${frames}`}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30,setsar=1,format=yuv420p[v${i}]`).join(';')
+        + ';' + slides.slice(1).map((_, k) => `${k ? `[x${k}]` : '[v0]'}[v${k + 1}]xfade=transition=fade:duration=${XF}:offset=${((k + 1) * (D - XF)).toFixed(3)}${k === n - 2 ? `,fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4[v]` : `[x${k + 1}]`}`).join(';')
+        + (voice ? `;[${n}:a]adelay=400|400,apad,aresample=48000,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(3)}[a]` : '');
+      args.push('-filter_complex', f, '-map', '[v]', '-map', voice ? '[a]' : n + ':a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file);
       await ffmpeg(args);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
+
+  // ---- Voice ------------------------------------------------------------------------------------------
+  // The Reel's voiceover, as MP3: ElevenLabs when ELEVENLABS_API_KEY is set, else OpenAI's speech API (OPENAI_API_KEY).
+  // Captions say it is an AI-generated voice. null when neither is set or the service fails (the Reel goes out silent).
+  async function speak(textIn){
+    const el = (process.env.ELEVENLABS_API_KEY || '').trim(), oa = (process.env.OPENAI_API_KEY || '').trim();
+    if (el) {
+      const base = (process.env.ELEVENLABS_API_BASE || 'https://api.elevenlabs.io').replace(/\/+$/, '');
+      const r = await fetch(base + '/v1/text-to-speech/' + encodeURIComponent(process.env.ELEVENLABS_VOICE_ID || '21m00Tcm4TlvDq8ikWAM') + '?output_format=mp3_44100_128', { method: 'POST', headers: { 'xi-api-key': el, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+        body: JSON.stringify({ text: textIn, model_id: process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2' }), signal: AbortSignal.timeout(90000) });
+      if (!r.ok) throw new Error('ElevenLabs HTTP ' + r.status + ': ' + (await r.text()).slice(0, 160));
+      return Buffer.from(await r.arrayBuffer());
+    }
+    if (oa) {
+      const base = (process.env.OPENAI_API_BASE || 'https://api.openai.com').replace(/\/+$/, '');
+      const r = await fetch(base + '/v1/audio/speech', { method: 'POST', headers: { Authorization: 'Bearer ' + oa, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts', voice: cfg.voice || 'coral', input: textIn, response_format: 'mp3',
+          instructions: cfg.voiceStyle || 'Warm, friendly and clear, a British English speaker, natural pace, like telling a friend a useful tip.' }), signal: AbortSignal.timeout(90000) });
+      if (!r.ok) throw new Error('OpenAI speech HTTP ' + r.status + ': ' + (await r.text()).slice(0, 160));
+      return Buffer.from(await r.arrayBuffer());
+    }
+    return null;
+  }
+  // Length of an audio file in seconds, from ffmpeg's own report.
+  function duration(file){ return new Promise(res => execFile(require('ffmpeg-static'), ['-i', file], { timeout: 30000 }, (e, so, se) => { const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(String(se)); res(m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : 0); })); }
 
   // ---- Writing ---------------------------------------------------------------------------------------
   const money = t => (String(t).match(/£\s?[0-9][0-9,]*(?:\.[0-9]+)?/g) || []).map(x => x.replace(/[\s,]/g, ''));
@@ -114,6 +147,7 @@ function create(cfg){
     if (r.slides.length !== 4) why.push('the reel needs exactly 4 slides');
     r.slides.forEach((s, i) => len(s && s.text, 6, i === 0 ? 48 : 60, 'reel slide ' + (i + 1)));
     len(r.caption, 100, 900, 'reel.caption');
+    len(r.voiceover, 120, 320, 'reel.voiceover');
     if (!String(p.caption || '').includes(cfg.domain)) why.push('post.caption must name ' + cfg.domain);
     if (!String(r.caption || '').includes(cfg.domain)) why.push('reel.caption must name ' + cfg.domain);
     if (/#/.test(String(p.caption) + String(r.caption))) why.push('no hashtags in the captions (they are added)');
@@ -143,7 +177,7 @@ ${(recent || []).slice(-40).map(h => '- ' + h).join('\n') || '- (none yet)'}
 
 Reply with JSON only:
 {"post":{"kicker":"2-3 words, e.g. MOVING IN?","headline":"12-64 characters, the big line","sub":"12-80 characters, one supporting line","caption":"40-110 words, a short opening line, the useful point, then a line with 👉 ${cfg.domain}; no hashtags"},
- "reel":{"slides":[{"text":"hook, 6-48 characters"},{"text":"point, up to 60 characters"},{"text":"point, up to 60 characters"},{"text":"closing line, up to 60 characters"}],"caption":"30-90 words ending with a line 👉 ${cfg.domain}; no hashtags"}}`;
+ "reel":{"slides":[{"text":"hook, 6-48 characters"},{"text":"point, up to 60 characters"},{"text":"point, up to 60 characters"},{"text":"closing line, up to 60 characters"}],"voiceover":"what a warm, natural voice says over the Reel: 28-45 words in plain spoken sentences, no emoji, saying the web address once as ${cfg.spoken || cfg.domain}","caption":"30-90 words ending with a line 👉 ${cfg.domain}; no hashtags"}}`;
     let o = await ask(prompt), why = check(o, recent);
     if (why.length) { o = await ask(prompt + '\n\nYour last reply was refused because: ' + why.join('; ') + '. Fix every point.'); why = check(o, recent); }
     if (why.length) throw new Error('refused: ' + why.slice(0, 4).join('; '));
@@ -159,13 +193,19 @@ Reply with JSON only:
     const id = new Date().toISOString().slice(0, 10) + '-' + crypto.randomBytes(3).toString('hex');
     const pill = cfg.pills[Math.floor(Math.random() * cfg.pills.length)];
     if (kinds.includes('post')) await renderPost({ kicker: o.post.kicker, headline: o.post.headline, sub: o.post.sub, pill }, state, path.join(DIR, id + '.jpg'));
-    if (kinds.includes('reel')) await renderReel({ slides: o.reel.slides.map(s => ({ text: s.text, pill })) }, state, path.join(DIR, id + '.mp4'));
+    let voiced = false;
+    if (kinds.includes('reel')) {
+      let voice = null; try { voice = await speak(o.reel.voiceover); } catch (e) { state.voiceError = e.message; }
+      if (voice) state.voiceError = '';
+      voiced = !!voice;
+      await renderReel({ slides: o.reel.slides.map(s => ({ text: s.text, pill })), voice }, state, path.join(DIR, id + '.mp4'));
+    }
     const tags = '\n\n' + cfg.hashtags;
     state.madeHeadlines = (state.madeHeadlines || []).concat(kinds.includes('post') ? [o.post.headline] : [], kinds.includes('reel') ? [o.reel.slides[0].text] : []).slice(-80);
     // made files older than 60 days are removed
     try { for (const f of fs.readdirSync(DIR)) { const p = path.join(DIR, f); if (Date.now() - fs.statSync(p).mtimeMs > 60 * 864e5) fs.rmSync(p, { recursive: true, force: true }); } } catch (e) {}
     return { post: { media: 'made/' + id + '.jpg', caption: o.post.caption.trim() + tags, headline: o.post.headline },
-             reel: { media: 'made/' + id + '.mp4', caption: o.reel.caption.trim() + tags, headline: o.reel.slides[0].text } };
+             reel: { media: 'made/' + id + '.mp4', caption: o.reel.caption.trim() + (voiced ? '\n\nVoiceover: AI-generated voice.' : '') + tags, headline: o.reel.slides[0].text, voiced, voiceError: state.voiceError || '' } };
   }
   return { makeDaily, renderPost, renderReel, check, DIR };
 }

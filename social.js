@@ -44,6 +44,18 @@ const CAPTIONS = {
   'diy-post-08.jpg': `Record it before you move your things in 🪟\n\nEvery room, the meter readings and the keys, dated and signed. Much easier in an empty room.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
   'diy-post-09.jpg': `Got the keys? Get it on record first 🔑\n\nA dated check-in before you unpack a single box: your record of how the place looked on day one.\n\n£29.99, start free 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
   'diy-post-10.jpg': `Do your check-in together 🤝\n\nWalk round, photograph each room and finish with a professional PDF report that both of you sign.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-11.jpg': `Sealant, grout, limescale 🛁\n\nBathrooms are where small marks turn into deposit questions. Photograph them on day one, with the date and time on every photo.\n\n£29.99, start free 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-12.jpg': `Every room, item by item 🛏️\n\nThe app walks you round each room's checklist and tells you what to photograph next, so nothing gets missed.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-13.jpg': `Furnished? Record the furniture too 🛋️\n\nSofa, carpets, curtains: each one photographed with its condition, so the check-out has something to compare with.\n\n£29.99, start free 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-14.jpg': `Oven, hob, fridge, worktops 🍳\n\nPhotograph the kitchen before you cook in it. Every photo dated, every item given its condition.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-15.jpg': `Letting your own flat? Do the check-in yourself 🔑\n\nOr send your tenant the link: they do it on their phone and sign it there. No clerk, no appointment, no subscription.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-16.jpg': `A full PDF report, every photo dated 📄\n\nRoom by room, item by item, ready the moment it's signed. Made to be used as evidence for the deposit.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-17.jpg': `Check-in, check-out, mid-term inspection 🏠\n\n£29.99 each, no subscription. Free to start; you only pay when the report is finished.\n\n👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-18.jpg': `The date and time are on every photo 🕒\n\nBurned into the picture itself, not just a caption, so it's clear when each photo was taken.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-19.jpg': `Before you unpack, photograph these 3 things 📸\n\n1. The meter readings\n2. Every set of keys\n3. Marks on walls and floors\n\nYour check-in, on your phone, £29.99 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-20.jpg': `Moving out? Your check-out in 3 steps 📦\n\n1. Start it from your check-in\n2. Photograph each room again\n3. See what changed, side by side\n\nMade to be used as evidence for your deposit. £29.99 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-21.jpg': `The maths 🧮\n\nAn inventory clerk is typically £100–£250 a visit. Doing it yourself on your phone: £29.99, no subscription.\n\n👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-22.jpg': `Landlords: send your tenant one link 🔗\n\nThey do the check-in on their phone, they never see a price, and you get the signed report.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
 };
 function captionFor(file){ return CAPTIONS[file] || (`DIY Inventory — do your own property report for £29.99. 👉 diyinventory.co.uk\n\n${TAGS.howto}`); }
 const isVideo = f => /\.(mp4|mov)$/i.test(f);
@@ -214,7 +226,7 @@ function mount(app, ctx){
   }
 
   // Today's new post and Reel (social-make.js), written from these facts only.
-  const MAKER = AI ? require('./social-make').create({ dataDir: REPORTS_DIR, ai: AI, name: 'DIY Inventory', domain: DOMAIN,
+  const MAKER = AI ? require('./social-make').create({ dataDir: REPORTS_DIR, ai: AI, name: 'DIY Inventory', domain: DOMAIN, spoken: 'D I Y inventory dot co dot uk', voice: 'coral',
     audience: 'tenants moving in or out, landlords who let their own property, and small letting agents in the UK',
     facts: [
       'DIY Inventory: do your own property inventory, check-in, check-out or mid-term inspection report on your phone, in the browser; nothing to install.',
@@ -300,6 +312,14 @@ function mount(app, ctx){
   });
   app.post('/admin/social/disconnect', form, (req, res) => { if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.'); const s = read(); s.acct = null; logLine(s, 'Disconnected'); write(s); back(res); });
   app.post('/admin/social/settings', form, (req, res) => { if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.'); const s = read(); s.enabled = !!(req.body || {}).enabled; const h = parseInt((req.body || {}).hour, 10); if (h >= 0 && h <= 23) s.hour = h; logLine(s, s.enabled ? 'Auto-posting switched ON (daily ' + (s.hour || 11) + ':00)' : 'Auto-posting switched OFF'); write(s); back(res); });
+  // Make a new post or Reel now and put it at the top of the queue (not posted: the owner watches it, then Post now).
+  app.post('/admin/social/make', form, async (req, res) => {
+    if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.');
+    const s = read(), kind = (req.body || {}).kind === 'reel' ? 'reel' : 'post';
+    if (!MAKER) { logLine(s, 'Can’t make one: the AI is off (ANTHROPIC_API_KEY).'); write(s); return back(res); }
+    s.makeFailAt = ''; const it = await makeToday(s, kind); if (it) logLine(s, 'Made on request, waiting in the queue: ' + it.media[0]);
+    write(s); back(res);
+  });
   app.post('/admin/social/add', form, (req, res) => {
     if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.');
     const s = read(); const b = req.body || {};
@@ -375,6 +395,7 @@ function mount(app, ctx){
       ${connCard}
       ${settings}
       ${libCard}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${MAKER ? `<form method="post" action="/admin/social/make"><input type="hidden" name="kind" value="reel"><button class="btn">🎬 Make a Reel now</button></form><form method="post" action="/admin/social/make"><input type="hidden" name="kind" value="post"><button class="btn">🖼 Make a post now</button></form><span class="sub" style="align-self:center">Added to the queue for you to check first (takes about a minute). A new post goes out at ${s.hour || 11}:00 and a new Reel at ${s.reelHour || 18}:00 every day.</span>` : ''}</div>
       ${queued.length ? '<h3 style="margin:14px 0 6px">Queue (' + queued.length + ')</h3>' + queued.map(card).join('') : '<p class="sub">Queue is empty — add a post above.</p>'}
       ${errored.length ? '<h3 style="margin:14px 0 6px">Didn’t post</h3>' + errored.map(card).join('') : ''}
       ${posted.length ? `<details style="margin-top:12px"><summary class="btn" style="display:inline-block">✅ Posted (${posted.length})</summary>${posted.slice(0, 30).map(card).join('')}</details>` : ''}
