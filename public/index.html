@@ -2959,6 +2959,7 @@ function submitSetup(){
     bedrooms, bathrooms,
     furnishing: pendingSetup.furnishing || '',
     managingAgent: (pendingSetup.managingAgent || '').trim(),
+    brand: String(pendingSetup.brand || '').slice(0, 40),
     copyEmail: email,
     ref: 'SC-' + Math.random().toString(36).slice(2,9).toUpperCase()
   };
@@ -5153,11 +5154,14 @@ function renderResume(){
 
 function renderSetup(){
   const ps = pendingSetup;
+  // A branded inspection link (e.g. Residential Realtors) presents as that agency's inspection, not "DIY Inventory".
+  const insp = /Interim|Renewal/.test(ps.inspectionType || '');
+  const brand = String((state.meta && state.meta.brand) || ps.brand || '').trim();
   return `
     <div class="masthead">
-      <div class="kicker">New inspection</div>
-      <h1>DIY Inventory</h1>
-      <div class="sub">Set up the property once, and each room gets its own photo checklist.</div>
+      <div class="kicker">${insp ? (/Renewal/.test(ps.inspectionType || '') ? 'Renewal inspection' : 'Midterm inspection') : 'New inspection'}</div>
+      <h1>${insp ? (brand ? escapeHtml(brand) : 'Property inspection') : 'DIY Inventory'}</h1>
+      <div class="sub">${insp ? 'A quick inspection of the property — go room by room and photograph each one.' : 'Set up the property once, and each room gets its own photo checklist.'}</div>
     </div>
     ${accessUi.checked && !accessUi.access ? `<div class="price-note"><strong>Free to start.</strong> You only pay £29.99 when your report is finished, to download it and send it.</div>` : ''}
     ${accessUi.checked && !accessUi.access ? `<div class="pay-first"><span><strong>Landlord or agent?</strong> Pay now and send your tenant the link: they do the report and never see a price.</span><a class="btn btn-primary btn-sm" href="${escapeHtml((accessUi.buy || '/buy') + ((accessUi.buy || '/buy').indexOf('?') < 0 ? '?' : '&') + 'for=tenant' + (usMode() ? '&cur=usd' : ''))}" onclick="track('pay_click', 1)">Pay now · £29.99</a></div>` : ''}
@@ -5168,7 +5172,7 @@ function renderSetup(){
         ${aiEnabled ? `<li><span class="intro-ic">✨</span><span><strong>AI suggests the condition</strong>After each photo, our AI suggests the item's condition, a short description and any marks it can see. Check it and change anything you disagree with.</span></li>` : ''}
         <li><span class="intro-ic">☁️</span><span><strong>Saved as you go</strong>Everything saves automatically, on this phone and backed up online with your photos, so nothing is lost if you close the page or lose signal.</span></li>
         <li><span class="intro-ic">${ICONS.clock}</span><span><strong>Timestamped automatically</strong>Every photo, from the camera or gallery, is stamped with the date and time the moment it's added, and checked to help confirm it shows the right item.</span></li>
-        <li><span class="intro-ic">${ICONS.calendar}</span><span><strong>Prepare ahead, or on move-in</strong>Start a check-in up to 60 days before the tenancy move-in date — ready for the tenant arriving — or within 7 days after it.</span></li>
+        <li><span class="intro-ic">${ICONS.calendar}</span><span><strong>${insp ? 'Room by room' : 'Prepare ahead, or on move-in'}</strong>${insp ? 'Go through the property room by room, photographing each one and adding a note on anything that needs attention.' : 'Start a check-in up to 60 days before the tenancy move-in date — ready for the tenant arriving — or within 7 days after it.'}</span></li>
         <li><span class="intro-ic">${ICONS.pen}</span><span><strong>Signed by you</strong>The finished report is signed off by the person carrying out the inspection.</span></li>
       </ul>
     </div>
@@ -5214,11 +5218,11 @@ function renderSetup(){
           <div class="room-count-hint">We email you the link to your report, so you always have it.</div>
         </div>
       </div>
-      <div class="field">
+      ${/Inspection/.test(ps.inspectionType) ? '' : `<div class="field">
         <label for="moveInInput">Tenancy move-in date &amp; time${ps.inspectionType==='Check-In' ? ' (required)' : ' (if known)'}</label>
         <input class="input" id="moveInInput" type="datetime-local" value="${escapeHtml(ps.moveInDateTime)}" oninput="pendingSetup.moveInDateTime=this.value; updateMoveInHint();">
         <div class="room-count-hint move-in-hint" id="moveInHint"></div>
-      </div>
+      </div>`}
       ${ps.basedOn ? '' : `      <div class="row2">
         <div class="field">
           <label for="bedroomsInput">Number of bedrooms</label>
@@ -5237,10 +5241,10 @@ function renderSetup(){
             ${['Furnished','Part Furnished','Unfurnished'].map(t => `<option value="${t}" ${ps.furnishing===t?'selected':''}>${t}</option>`).join('')}
           </select>
         </div>
-        <div class="field">
+        ${/Inspection/.test(ps.inspectionType) ? '' : `<div class="field">
           <label for="agentInput">Managing agent / landlord <span class="opt">optional</span></label>
           <input class="input" id="agentInput" type="text" value="${escapeHtml(ps.managingAgent)}" oninput="pendingSetup.managingAgent=this.value">
-        </div>
+        </div>`}
       </div>
 
       ${ps.basedOn ? `<div class="section-title">Rooms</div><div class="room-count-hint">${ps.basedOn.rooms.map(r => escapeHtml(r.name)).join(' · ')}<br>Copied from the earlier report. You can add items in each room as you go.</div>` : `
@@ -5821,8 +5825,26 @@ function renderDone(){
 function render(){
   const app = document.getElementById('app');
   document.body.classList.toggle('simple', simpleOn());
-  try { renderStepper(); renderInner(app); } finally { usPage(); try { updateLeftBtn(); } catch (e) {} }
+  try { renderStepper(); renderInner(app); } finally { usPage(); try { updateLeftBtn(); } catch (e) {} try { updateBrandLabel(); } catch (e) {} }
   try { updateHandoff(); } catch (e) {}
+}
+// For a midterm/interim or renewal inspection the app presents as a "Midterm inspection", not the DIY Inventory
+// brand (an inspection link a tenant opens should say "Midterm inspection", not "DIY Inventory").
+function updateBrandLabel(){
+  try {
+    const ps = (typeof pendingSetup !== 'undefined' && pendingSetup) ? pendingSetup : {};
+    const metaT = (state && state.meta && state.meta.inspectionType) || '';
+    // On the setup screen the committed meta still defaults to "Check-In", so trust the pending type there; once the
+    // report has started, the committed type is authoritative.
+    const t = (state && state.view === 'setup') ? (ps.inspectionType || metaT) : (metaT || ps.inspectionType) || '';
+    const insp = /Interim|Renewal/.test(t);
+    const brand = String((state && state.meta && state.meta.brand) || ps.brand || '').trim();
+    // A branded inspection link (e.g. Residential Realtors) shows the agency's name, not "DIY Inventory".
+    const label = insp && brand ? brand : (/Interim/.test(t) ? 'Midterm inspection' : /Renewal/.test(t) ? 'Renewal inspection' : 'DIY Inventory');
+    const bt = document.querySelector('.bt');
+    if (bt && bt.textContent !== label) bt.textContent = label;
+    if (insp && brand) { try { if (document.title !== brand) document.title = brand; } catch (e) {} }
+  } catch (e) {}
 }
 // What's left to do (the owner: "sometimes it's difficult to go back and work out how to complete it or what's
 // outstanding"): every outstanding thing in walk-round order, each one a tap that goes straight to it (the room, the
@@ -6064,8 +6086,12 @@ try { if (!sessionStorage.getItem('diy-human')) { let hs = false; const hum = ()
   const wantInspection = new URLSearchParams(location.search).get('start') === 'inspection';
   if (wantInspection && state.view === 'setup' && !new URLSearchParams(location.search).get('from')) {
     const linkAddr = String(new URLSearchParams(location.search).get('address') || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    // The agency's inspection link carries its brand (e.g. "Residential Realtors"): the app shows it instead of
+    // "DIY Inventory" and reads as an inspection. Read it before replaceState clears the query.
+    const brand = String(new URLSearchParams(location.search).get('brand') || '').replace(/[^\w &.'’\-]/g, '').trim().slice(0, 40);
     history.replaceState(null, '', location.pathname);
     pendingSetup.inspectionType = 'Interim Inspection';
+    if (brand) pendingSetup.brand = brand;
     if (linkAddr && !pendingSetup.basedOn) { const la = splitAddressLine(linkAddr); if (la.postcode && POSTCODE_RE.test(la.postcode)) pendingSetup.country = 'GB'; setAddressFields(la); pendingSetup.lookup = null; pendingSetup.picked = true; pendingSetup.manualAddress = true; }
     saveSetupDraft(); render();
   }

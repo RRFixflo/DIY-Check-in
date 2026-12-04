@@ -358,6 +358,25 @@ const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&l
 // The site's public address: PUBLIC_URL (e.g. your own domain), else Railway's, else this request's host.
 const PUBLIC_BASE = (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).trim().replace(/\/+$/, '');
 const canonicalBase = req => PUBLIC_BASE || siteBase(req);
+
+// Inspection link for Fixflow (or any agency tool): given an agency tenant-link token (AGT-…) and a property
+// address, return the ready "midterm inspection" link the tenant opens (a mid-term / interim inspection, no
+// move-in date, no managing agent). Possession of the AGT- token is the authorisation; the link is the access.
+const inspLinkLimiter = reports.limiter(120, 60 * 60 * 1000);
+app.get('/api/inspection-link', (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  if (!inspLinkLimiter(reports.clientIp(req))) return res.status(429).json({ ok: false, error: 'busy' });
+  const token = String(req.query.token || req.query.access || '').trim();
+  const address = String(req.query.address || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
+  const agent = /^AGT-[A-Za-z0-9_-]{12,}$/.test(token) ? reports.agentByToken(token) : null;
+  if (!agent) return res.status(404).json({ ok: false, error: 'unknown or invalid tenant-link token' });
+  // The tenant's inspection is branded with the tenant link's name (e.g. "Residential Realtors"), so the app shows the
+  // agency's name, not "DIY Inventory", and reads as an inspection.
+  const brand = String(agent.brand || agent.name || '').replace(/[^\w &.'’-]/g, '').trim().slice(0, 40);
+  const base = PUBLIC_BASE || siteBase(req);
+  const url = base + '/?access=' + encodeURIComponent(token) + '&start=inspection' + (address ? '&address=' + encodeURIComponent(address) : '') + (brand ? '&brand=' + encodeURIComponent(brand) : '');
+  res.json({ ok: true, url, type: 'Interim Inspection', start: 'inspection', brand });
+});
 const VERIFY = [['google-site-verification', process.env.GOOGLE_SITE_VERIFICATION], ['msvalidate.01', process.env.BING_SITE_VERIFICATION]]
   .filter(([, v]) => v && String(v).trim()).map(([n, v]) => '<meta name="' + n + '" content="' + escHtml(String(v).trim()) + '">').join('\n');
 // Structured data for search engines, on every page: who we are, plus anything the page adds (pg.jsonld).
@@ -639,7 +658,18 @@ if (PAYWALL) {
     const startK = ['checkin', 'checkout', 'inspection'].includes(req.query.start) ? req.query.start : '';
     const addrQ = startK && typeof req.query.address === 'string' && req.query.address.trim() ? '&address=' + encodeURIComponent(req.query.address.replace(/\s+/g, ' ').trim().slice(0, 200)) : '';
     const fromQ = startK && /^[a-f0-9]{32}$/i.test(String(req.query.from || '')) ? '&from=' + String(req.query.from).toLowerCase() : '';   // a mid-term link based on an earlier report
-    const startQ = startK ? '?start=' + startK + addrQ + fromQ : '';
+    // A branded inspection: the agency name, so the app shows it instead of "DIY Inventory". Taken from the link's own
+    // &brand= when given, else looked up from the tenant-link token itself — so ANY inspection link for an agent token
+    // is branded, even one without &brand=. Never brands a check-in / inventory link.
+    let brandName = '';
+    if (startK === 'inspection') {
+      brandName = (typeof req.query.brand === 'string' && req.query.brand.trim())
+        ? req.query.brand
+        : ((reports.agentByToken(String(req.query.access || '').trim()) || {}).brand || '');
+      brandName = String(brandName).replace(/[^\w &.'’-]/g, '').trim().slice(0, 40);
+    }
+    const brandQ = brandName ? '&brand=' + encodeURIComponent(brandName) : '';
+    const startQ = startK ? '?start=' + startK + addrQ + fromQ + brandQ : '';
     if (reports.isOwner(req)) return isRoot ? (req.query.access ? res.redirect(302, '/app' + startQ) : res.type('html').send(sitePage('home', req))) : next(); // the owner (signed in to /admin) needs no paid link
     const isApp = /^\/app\/?$/.test(req.path);
     if (isApp && !req.query.access) return next();
