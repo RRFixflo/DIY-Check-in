@@ -315,7 +315,7 @@ function mount(app, ctx){
   app.post('/admin/social/:id/postnow', form, async (req, res) => {
     if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.');
     const s = read(); const it = s.items.find(x => x.id === req.params.id);
-    if (it) { try { await syncFromInstagram(s); } catch (e) {} if (it.status === 'posted') write(s); else { await postItem(s, it, 'Posted now'); write(s); } }
+    if (it && !it.made && retired().has((it.media || [])[0])) { it.status = 'posted'; it.already = true; logLine(s, 'Already posted by hand, so not posted again: ' + it.media[0]); write(s); } else if (it) { try { await syncFromInstagram(s); } catch (e) {} if (it.status === 'posted') write(s); else { await postItem(s, it, 'Posted now'); write(s); } }
     back(res);
   });
   app.post('/admin/social/:id/delete', form, (req, res) => { if (!ownerOk(req)) return res.status(403).type('text/plain').send('Not allowed.'); const s = read(); s.items = s.items.filter(x => x.id !== req.params.id); write(s); back(res); });
