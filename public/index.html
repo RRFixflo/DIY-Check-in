@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F7FA">
 <title>DIY Inventory</title>
+<script>/* A branded inspection link shows the agency name from the first paint, not "DIY Inventory". */try{var _q=new URLSearchParams(location.search);if(_q.get('start')==='inspection'){var _b=(_q.get('brand')||'').replace(/[^\w &.'’-]/g,'').trim().slice(0,40);if(_b){document.title=_b;document.addEventListener('DOMContentLoaded',function(){var _e=document.querySelector('.bt');if(_e)_e.textContent=_b;});}}}catch(e){}</script>
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -804,7 +805,7 @@
     <button type="button" class="hb-x" onclick="dismissHandoff()" aria-label="Hide this">✕</button>
   </span>
 </div>
-<div id="app"><p style="padding:40px 20px;color:#8A96A8;font-family:'Inter',sans-serif;text-align:center;">Loading DIY Inventory…</p></div>
+<div id="app"><p style="padding:40px 20px;color:#8A96A8;font-family:'Inter',sans-serif;text-align:center;">Loading…</p></div>
 <div id="camera" class="camera hidden" role="dialog" aria-modal="true" aria-label="Camera">
   <video id="cameraVideo" playsinline muted autoplay></video>
   <div class="cam-flash" id="camFlash"></div>
@@ -1556,7 +1557,10 @@ function openHandoff(){
   try { scheduleCloud(0); } catch (e) {}   // make sure the backup is on the server before they scan
   var box = document.getElementById('handoffBox'); if (!box) return;
   var link = handoffLink();
-  var msg = 'Carry on my DIY Inventory report on my phone: ' + link;
+  // For a branded midterm inspection, don't say "DIY Inventory" — name the agency's inspection instead.
+  var _insp = state && state.meta && /Interim|Renewal/.test(state.meta.inspectionType || '');
+  var prod = _insp ? ((state.meta.brand ? state.meta.brand + ' ' : '') + 'inspection report') : 'DIY Inventory report';
+  var msg = 'Carry on my ' + prod + ' on my phone: ' + link;
   var safe = link.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   document.getElementById('handoffBody').innerHTML =
     '<p class="hf-lead">Your report is saved. Point your phone’s camera at this code to carry on exactly where you are — your rooms and photos come with you.</p>'
@@ -1566,7 +1570,7 @@ function openHandoff(){
     + '<button type="button" class="btn btn-sm" id="hfCopy">📋 Copy link</button>'
     + '<a class="btn btn-sm" href="https://wa.me/?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener">💬 WhatsApp</a>'
     + '<a class="btn btn-sm" href="sms:?&body=' + encodeURIComponent(msg) + '">📱 Text</a>'
-    + '<a class="btn btn-sm" href="mailto:?subject=' + encodeURIComponent('Continue my DIY Inventory report') + '&body=' + encodeURIComponent('Open this on your phone to carry on where you left off:\n\n' + link) + '">✉ Email</a>'
+    + '<a class="btn btn-sm" href="mailto:?subject=' + encodeURIComponent('Continue my ' + prod) + '&body=' + encodeURIComponent('Open this on your phone to carry on where you left off:\n\n' + link) + '">✉ Email</a>'
     + '</div>'
     + '<p class="hf-link"><code>' + safe + '</code></p>';
   box.classList.remove('hidden');
