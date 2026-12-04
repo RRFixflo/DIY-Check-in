@@ -17,29 +17,42 @@ const crypto = require('crypto');
 
 const FB_GRAPH = (process.env.IG_FB_GRAPH_BASE || 'https://graph.facebook.com/v21.0').replace(/\/+$/, '');
 
+// Two kinds of access token work: a Facebook-login token for an Instagram account linked to a Facebook Page
+// (graph.facebook.com), or an Instagram-login token ("IGAA…", made in the Meta app's "Instagram API with Instagram
+// login" set-up; graph.instagram.com, no Facebook Page needed). Instagram-login tokens last 60 days and are renewed
+// here every week, so posting never stops.
+const IG_GRAPH = (process.env.IG_GRAPH_BASE || 'https://graph.instagram.com/v21.0').replace(/\/+$/, '');
+const IG_ROOT = IG_GRAPH.replace(/\/v[0-9.]+$/, '');
+const isIgTok = t => /^IG/.test(String(t || ''));
+const baseFor = t => isIgTok(t) ? IG_GRAPH : FB_GRAPH;
+const REPOST_GAP = 28 * 864e5;   // the queue tops itself up from the library, never the same picture within 4 weeks
+
 // Suggested captions for the assets shipped in public/social/. The owner edits them when adding to the queue.
 const TAGS = { deposit: '#DIYInventory #Deposit #UKRentals #Renting #Tenants',
   landlord: '#DIYInventory #Landlords #UKRentals #Lettings #Deposit',
   howto: '#DIYInventory #InventoryReport #CheckIn #Renting #Deposit' };
 const CAPTIONS = {
-  'diy-how-it-works.mp4': `Your own inventory report — done on your phone 📱\n\nCheck-in, check-out or a mid-tenancy inspection. Walk through room by room, photograph everything (the date & time are on every photo), let the app draft your condition notes, and get it signed off — in minutes.\n\n£29.99 per report. No subscription. No VAT. Made to be used as evidence for the deposit.\n\nStart free 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
-  'diy-hero.jpg': `Do your own property inventory for £29.99 📋\n\nNo clerk, no appointment, no subscription. Photograph every room on your phone, add the meters and keys, sign it off — and you have a dated, professional report made to be used as evidence for your deposit.\n\n👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
-  'diy-post-01.jpg': `The deposit is decided on evidence 🧾\n\nA dated check-in, photo by photo, is the record that settles it later. Do your own on your phone for £29.99 — made to be used as evidence for the deposit.\n\n👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
-  'diy-post-02.jpg': `An inventory clerk is typically £100–£250 and needs an appointment.\n\nDo the same report yourself, on your phone, for £29.99. No subscription, no VAT.\n\n👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
-  'diy-post-03.jpg': `What to photograph at check-in 📸\n\nEvery room, the meters, the keys, the front of the property — with the date and time on each shot. The app guides you through it.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
-  'diy-post-04.jpg': `Renting? Protect your deposit from day one.\n\nDo your own check-in — a dated, signed record of how the place looked when you moved in. £29.99, on your phone.\n\n👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
-  'diy-post-05.jpg': `Landlords: a defensible check-in, without the clerk's bill.\n\nSend the tenant the link and they do it themselves — they never see a price. £29.99 a report, cheaper per report in a pack.\n\n👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
-  'diy-post-06.jpg': `Check-out, side by side with the check-in ↔️\n\nStart from the check-in and the report lists what has changed, room by room. Made to be used as evidence for the deposit.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
-  'diy-post-07.jpg': `Mid-tenancy inspection, no visit needed.\n\nSend the tenant a link and they walk the property for you — photos, condition, signed off. £29.99 a report.\n\n👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
-  'diy-post-08.jpg': `Moving in? Do your check-in before you unpack 📦\n\nEvery room photographed and dated, signed by both sides. Your record, for the deposit. £29.99 on your phone.\n\n👉 diyinventory.co.uk\n\n${TAGS.howto}`,
-  'diy-post-09.jpg': `Moving out? Do your own check-out 🔑\n\nCompare it with the check-in and show exactly what changed — made to be used as evidence for the deposit. £29.99.\n\n👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
-  'diy-post-10.jpg': `One link for your tenant. One report. £29.99.\n\nPay once and send the tenant the link — they do their own check-in and never see a price. Packs work out cheaper per report.\n\n👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-how-it-works.mp4': `Your own inventory report, done on your phone 📱\n\nCheck-in, check-out or a mid-tenancy inspection. Walk round room by room, photograph everything (the date and time are on every photo), add the meters and keys, and get it signed off.\n\n£29.99 per report. No subscription. Made to be used as evidence for the deposit.\n\nStart free 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-hero.jpg': `Your own property inventory, on your phone 📋\n\nCheck-in, check-out and inspections. Every photo dated and time-stamped, signed off by your tenant, and made to be used as evidence for your deposit.\n\n£29.99, no subscription.\n\nStart free 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-01.jpg': `Do your own inventory, on your phone 📸\n\nThe app walks you round every room and tells you what to photograph next. The date and time go on every photo, and you finish with a PDF report.\n\n£29.99, no subscription.\n\n👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-02.jpg': `Moving in? Photograph everything first 🔑\n\nBefore a single box comes through the door, record how the place looks: every room, the meters and the keys, each photo dated.\n\n£29.99, start free 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-03.jpg': `Your check-in, done yourself ✅\n\nDated photos of every room, each item's condition, and signed off by your tenant. No clerk, no appointment.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-04.jpg': `Check-in, check-out and inspections 🏠\n\nAll from your phone, nothing to install. It runs in your phone's browser.\n\n£29.99 a report, no subscription 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-05.jpg': `A report both sides sign, from their phone ✍️\n\nSend the link and the other side checks each room, adds comments if they want, and signs with a finger. The signed copy is kept with the report.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-06.jpg': `No appointment. No clerk visit.\n\nDo your whole inventory from your phone, whenever suits you. An inventory clerk is typically £100–£250; this is £29.99.\n\n👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
+  'diy-post-07.jpg': `Moving out? Do your own check-out 📦\n\nPhotograph every room before you hand back the keys, each photo dated. Start it from the check-in and the report shows what has changed, made to be used as evidence for your deposit.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-08.jpg': `Record it before you move your things in 🪟\n\nEvery room, the meter readings and the keys, dated and signed. Much easier in an empty room.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.howto}`,
+  'diy-post-09.jpg': `Got the keys? Get it on record first 🔑\n\nA dated check-in before you unpack a single box: your record of how the place looked on day one.\n\n£29.99, start free 👉 diyinventory.co.uk\n\n${TAGS.deposit}`,
+  'diy-post-10.jpg': `Do your check-in together 🤝\n\nWalk round, photograph each room and finish with a professional PDF report that both of you sign.\n\n£29.99 👉 diyinventory.co.uk\n\n${TAGS.landlord}`,
 };
 function captionFor(file){ return CAPTIONS[file] || (`DIY Inventory — do your own property report for £29.99. 👉 diyinventory.co.uk\n\n${TAGS.howto}`); }
 const isVideo = f => /\.(mp4|mov)$/i.test(f);
 
 function mount(app, ctx){
   const { REPORTS_DIR, isOwner, notify, addAdminSection, PUBLIC_BASE, esc } = ctx;
+  const AI = ctx.ai || null, DOMAIN = 'diyinventory.co.uk';
+  const BANNED = [[/\bVAT\b/i, 'mentions VAT'], [/guarantee/i, 'says guarantee'], [/\bwins?\b[^.]{0,20}\bdisputes?\b|\bproves?\b/i, 'claims it wins disputes'], [/approved|accepted by|endorsed/i, 'claims approval'], [/\bcheapest\b|\bbest\b|#1|number one/i, 'superlative'], [/\bA\.?I\.?\b|artificial intelligence/i, 'mentions AI'], [/\b(studies|survey|research)\b/i, 'quotes studies']];
+  const say = (title, message) => { if (notify) notify({ title, message, tags: ['camera'], click: (PUBLIC_BASE || '') + '/admin#autopost' }); };
   const DIR = path.join(REPORTS_DIR, 'social'), FILE = path.join(DIR, 'state.json');
   const LIBDIR = path.join(__dirname, 'public', 'social');
   const KEY = crypto.createHash('sha256').update('diy-social|' + (process.env.ADMIN_PASSWORD || '')).digest();
@@ -64,9 +77,10 @@ function mount(app, ctx){
   const get = u => jfetch(u);
 
   // Confirm a token + account id, returning the @username (used by connect, and before each post).
-  async function verify(tok, uid){ const d = await get(FB_GRAPH + '/' + encodeURIComponent(uid) + '?fields=username&access_token=' + encodeURIComponent(tok)); if (!d.username) throw new Error('that account id didn’t return a username'); return d.username; }
+  async function verify(tok, uid){ const d = await get(baseFor(tok) + '/' + encodeURIComponent(uid) + '?fields=username&access_token=' + encodeURIComponent(tok)); if (!d.username) throw new Error('that account id didn’t return a username'); return d.username; }
   // Best-effort: find the Instagram business account id from a token alone.
   async function discover(tok){ const T = encodeURIComponent(tok);
+    if (isIgTok(tok)) { try { const d = await get(IG_GRAPH + '/me?fields=user_id,username&access_token=' + T); if (d.user_id || d.id) return { uid: String(d.user_id || d.id), username: d.username || '' }; } catch (e) {} return null; }
     for (const u of [FB_GRAPH + '/me/accounts?fields=instagram_business_account{id,username},connected_instagram_account{id,username}&access_token=' + T,
                      FB_GRAPH + '/me/instagram_accounts?fields=id,username&access_token=' + T]) {
       try { const d = await get(u); for (const x of (d.data || [])) { const ig = x.instagram_business_account || x.connected_instagram_account || x; if (ig && ig.id) return { uid: ig.id, username: ig.username || '' }; } } catch (e) {}
@@ -74,13 +88,13 @@ function mount(app, ctx){
     return null;
   }
 
-  async function waitReady(tok, cid){ for (let i = 0; i < 40; i++) { const s = await get(FB_GRAPH + '/' + cid + '?fields=status_code,status&access_token=' + encodeURIComponent(tok)); if (s.status_code === 'FINISHED') return; if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error('Instagram couldn’t process the media: ' + (s.status || s.status_code)); await sleep(3000); } throw new Error('the Reel was still processing after 2 minutes'); }
+  async function waitReady(tok, cid){ for (let i = 0; i < 40; i++) { const s = await get(baseFor(tok) + '/' + cid + '?fields=status_code,status&access_token=' + encodeURIComponent(tok)); if (s.status_code === 'FINISHED') return; if (s.status_code === 'ERROR' || s.status_code === 'EXPIRED') throw new Error('Instagram couldn’t process the media: ' + (s.status || s.status_code)); await sleep(3000); } throw new Error('the Reel was still processing after 2 minutes'); }
 
   // Publish one queue item. Returns { link }. Throws with Instagram's own message on failure.
   async function publish(item){
     const a = account(); if (!a) throw new Error('not connected to Instagram');
     const tok = a.env ? unseal(a.tok) : unseal(a.tok); const uid = a.uid;
-    const U = FB_GRAPH + '/' + encodeURIComponent(uid), cap = String(item.caption || '').slice(0, 2200);
+    const U = baseFor(tok) + '/' + encodeURIComponent(uid), cap = String(item.caption || '').slice(0, 2200);
     const files = (item.media || []).filter(Boolean);
     if (!files.length) throw new Error('no media on this item');
     let cid;
@@ -102,7 +116,7 @@ function mount(app, ctx){
   async function postItem(s, item, how){
     try {
       const r = await publish(item);
-      item.status = 'posted'; item.postedAt = new Date().toISOString(); item.link = r.link || ''; item.err = '';
+      item.status = 'posted'; item.postedAt = new Date().toISOString(); item.link = r.link || ''; item.err = ''; (s.lastPosted = s.lastPosted || {})[item.media[0]] = item.postedAt;
       logLine(s, (how || 'Posted') + ' to Instagram: ' + (item.media[0] || '') + (r.link ? ' — ' + r.link : ''));
       if (notify) notify({ title: 'Posted to Instagram', message: (item.media[0] || '') + (r.link ? '\n' + r.link : ''), tags: ['camera'], click: r.link || ((PUBLIC_BASE || '') + '/admin#autopost') });
       return { ok: true, link: r.link };
@@ -114,16 +128,67 @@ function mount(app, ctx){
     }
   }
 
+
+  // ---- Keeping it going by itself ------------------------------------------------------------
+  // renew(): an Instagram-login token is swapped for a fresh 60-day one once a week (tokens from env vars too: the
+  // renewed one is kept in the state file and used from then on).
+  async function renew(s){
+    const cur = s.acct || account(); if (!cur) return;
+    const tok = unseal(cur.tok); if (!isIgTok(tok)) return;
+    if (!cur.env && Date.now() - new Date(cur.renewedAt || cur.at || 0).getTime() < 7 * 864e5) return;
+    if (s.renewFailAt && Date.now() - new Date(s.renewFailAt).getTime() < 864e5) return;
+    try {
+      const d = await get(IG_ROOT + '/refresh_access_token?grant_type=ig_refresh_token&access_token=' + encodeURIComponent(tok));
+      if (!d.access_token) throw new Error('Instagram returned no token');
+      s.acct = Object.assign({}, cur, { tok: seal(d.access_token), env: false, at: cur.at || new Date().toISOString(), renewedAt: new Date().toISOString(), expiresAt: d.expires_in ? new Date(Date.now() + d.expires_in * 1000).toISOString() : '' });
+      if (!s.acct.username) { try { s.acct.username = await verify(d.access_token, cur.uid); } catch (e) {} }
+      s.renewFailAt = ''; logLine(s, 'Instagram access renewed' + (s.acct.expiresAt ? ' (good until ' + fmt(s.acct.expiresAt) + ')' : '')); write(s);
+    } catch (e) {
+      s.renewFailAt = new Date().toISOString(); logLine(s, 'Couldn’t renew the Instagram access: ' + e.message); write(s);
+      say('⚠ Instagram access not renewed', e.message + ' — reconnect on the auto-posting page before it runs out.');
+    }
+  }
+  // refill(): when the queue is empty, the picture from the library that was posted longest ago (never-posted first,
+  // none within 4 weeks) goes back in, with its caption rewritten by Claude when the AI is on (checked in code:
+  // same facts and £ figures as the stored caption, the site's address kept, nothing on the banned list).
+  async function refill(s){
+    if (s.refill === false) return null;
+    const lib = library(); if (!lib.length) return null;
+    const last = Object.assign({}, s.lastPosted || {});
+    (s.items || []).forEach(x => { const f = x.media && x.media[0], t = x.postedAt || (x.status === 'error' ? x.at : ''); if (f && t && (!last[f] || last[f] < t)) last[f] = t; });   // one Instagram refused waits 4 weeks too
+    const pick = lib.filter(f => !last[f] || Date.now() - new Date(last[f]).getTime() > REPOST_GAP).sort((a, b) => String(last[a] || '').localeCompare(String(last[b] || '')) || a.localeCompare(b))[0];
+    if (!pick) return null;
+    let caption = captionFor(pick), fresh = false;
+    if (last[pick] && AI) { try { const c = await rewrite(caption); if (c) { caption = c; fresh = true; } } catch (e) { logLine(s, 'Caption writer: ' + e.message); } }
+    const it = { id: crypto.randomBytes(8).toString('hex'), media: [pick], caption, status: 'queued', at: new Date().toISOString(), auto: true };
+    s.items.unshift(it);
+    const posted = s.items.filter(x => x.status === 'posted'); if (posted.length > 150) { const drop = new Set(posted.slice(150).map(x => x.id)); s.items = s.items.filter(x => !drop.has(x.id)); }
+    logLine(s, 'Queue topped up: ' + pick + (fresh ? ' with a freshly written caption' : '')); write(s);
+    return it;
+  }
+  async function rewrite(base){
+    const r = await AI.client.beta.messages.create(Object.assign({ model: AI.model, max_tokens: 4000, messages: [{ role: 'user', content:
+      'Rewrite this Instagram caption so it reads fresh for a repost of the same picture. Keep the same meaning and facts. Add no new facts, figures, prices, percentages, claims or company names. Keep the web address line and the hashtag line exactly as they are. British English, friendly and plain, 30 to 90 words before the hashtags, at most two emoji. Reply with the caption only.\n\n' + base }] }, AI.extra || {}));
+    const out = ((r.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim()).replace(/^["“]|["”]$/g, '');
+    const money = t => (t.match(/£\s?[0-9][0-9,]*(?:\.[0-9]+)?/g) || []).map(x => x.replace(/[\s,]/g, ''));
+    const allowed = money(base);
+    const why = !out ? 'empty' : out.length > 2200 ? 'too long' : !out.includes(DOMAIN) ? 'lost the web address' : money(out).some(x => !allowed.includes(x)) ? 'a new £ figure' : /\d+\s?%/.test(out) && !/\d+\s?%/.test(base) ? 'a new percentage' : (BANNED.find(([re]) => re.test(out)) || [])[1] || '';
+    if (why) throw new Error('rewritten caption refused (' + why + '), kept the original');
+    return out;
+  }
+
   // ---- Daily schedule ---------------------------------------------------------------------
   const londonDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
   const londonHour = () => parseInt(new Date().toLocaleString('en-GB', { timeZone: 'Europe/London', hour12: false, hour: '2-digit' }), 10) || 0;
   async function tick(){
     if (process.env.SOCIAL_AUTO === 'off') return;
     const s = read();
+    await renew(s);
     if (!s.enabled || !account()) return;
     if (londonHour() < (s.hour || 11)) return;
     if (s.lastDay === londonDay()) return;                 // one a day
-    const next = s.items.find(x => x.status === 'queued');
+    let next = s.items.find(x => x.status === 'queued');
+    if (!next) next = await refill(s);
     if (!next) return;
     s.lastDay = londonDay(); write(s);                      // claim the day before posting (no double-post on a slow publish)
     await postItem(s, next, 'Auto-posted');
@@ -186,7 +251,7 @@ function mount(app, ctx){
       ? `<div style="background:var(--bg);border-radius:12px;padding:12px;margin:8px 0"><b>✅ Connected</b> — posting to <b>@${esc(a.username || '(account ' + String(a.uid).slice(-4) + ')')}</b>${a.env ? ' <span class="sub">(from env vars)</span>' : ''}<form method="post" action="/admin/social/disconnect" style="display:inline;margin-left:10px" onsubmit="return confirm('Disconnect Instagram?')"><button class="btn danger">Disconnect</button></form></div>`
       : `<div style="background:var(--bg);border-radius:12px;padding:12px;margin:8px 0">
           <b>Connect your Instagram account</b>
-          <p class="sub" style="margin:6px 0">Business/Creator account linked to a Facebook Page. Generate a long-lived or system-user access token (with <code>instagram_content_publish</code>) and paste it below with the account’s numeric id. Nothing posts until this is done.</p>
+          <p class="sub" style="margin:6px 0">Business/Creator account linked to a Facebook Page. Generate a long-lived or system-user access token (with <code>instagram_content_publish</code> (or an Instagram-login token, “IGAA…”, from the Meta app’s Instagram API set-up, which needs no Facebook Page and renews itself here)) and paste it below with the account’s numeric id. Nothing posts until this is done.</p>
           <form method="post" action="/admin/social/connect">
             <input name="token" placeholder="Instagram access token" autocomplete="off" style="width:100%;font:inherit;padding:9px;border-radius:9px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--card,#fff);color:var(--ink);margin:4px 0">
             <input name="uid" placeholder="Instagram account id (numbers) — leave blank to auto-detect" autocomplete="off" style="width:100%;font:inherit;padding:9px;border-radius:9px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--card,#fff);color:var(--ink);margin:4px 0">
@@ -222,7 +287,7 @@ function mount(app, ctx){
         </div></div>`; };
 
     return `<details id="autopost"${open}><summary>📸 Auto-posting (Instagram) ${queued.length ? '(' + queued.length + ' queued)' : connected ? '' : '— not connected'}</summary>
-      <p class="sub">Posts your images, carousels and Reels to Instagram automatically — through Instagram’s official API. One a day, in the order below. Honest captions only (£29.99, no VAT, no other brand). Switch it off any time, or test one with <b>Post now</b>.</p>
+      <p class="sub">Posts your images, carousels and Reels to Instagram automatically — through Instagram’s official API. One a day, in the order below. When the queue is empty it tops itself up from the picture library (none repeated within 4 weeks, captions freshly reworded), and an Instagram-login token renews itself every week. Honest captions only (£29.99, no other brand). Switch it off any time, or test one with <b>Post now</b>.</p>
       ${connCard}
       ${settings}
       ${libCard}
@@ -230,7 +295,7 @@ function mount(app, ctx){
       ${errored.length ? '<h3 style="margin:14px 0 6px">Didn’t post</h3>' + errored.map(card).join('') : ''}
       ${posted.length ? `<details style="margin-top:12px"><summary class="btn" style="display:inline-block">✅ Posted (${posted.length})</summary>${posted.slice(0, 30).map(card).join('')}</details>` : ''}
       ${(s.log || []).length ? '<h3 style="margin:16px 0 6px">Recent activity</h3><ul>' + s.log.slice(-10).reverse().map(l => `<li><div class="sub">${esc(fmt(l.at))} · ${esc(l.text)}</div></li>`).join('') + '</ul>' : ''}
-      <p class="sub" style="margin-top:10px">Set-up help: switch the Instagram account to Business/Creator and link a Facebook Page, then generate an access token with <code>instagram_content_publish</code>. You can also set <code>IG_USER_ID</code> and <code>IG_ACCESS_TOKEN</code> in Railway instead of pasting here.</p>
+      <p class="sub" style="margin-top:10px">Set-up help: switch the Instagram account to Business/Creator and link a Facebook Page, then generate an access token with <code>instagram_content_publish</code> (or an Instagram-login token, “IGAA…”, from the Meta app’s Instagram API set-up, which needs no Facebook Page and renews itself here). You can also set <code>IG_USER_ID</code> and <code>IG_ACCESS_TOKEN</code> in Railway instead of pasting here.</p>
     </details>`;
   });
 
