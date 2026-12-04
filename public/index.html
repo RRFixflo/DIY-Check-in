@@ -5214,11 +5214,11 @@ function renderSetup(){
           <div class="room-count-hint">We email you the link to your report, so you always have it.</div>
         </div>
       </div>
-      <div class="field">
+      ${/Inspection/.test(ps.inspectionType) ? '' : `<div class="field">
         <label for="moveInInput">Tenancy move-in date &amp; time${ps.inspectionType==='Check-In' ? ' (required)' : ' (if known)'}</label>
         <input class="input" id="moveInInput" type="datetime-local" value="${escapeHtml(ps.moveInDateTime)}" oninput="pendingSetup.moveInDateTime=this.value; updateMoveInHint();">
         <div class="room-count-hint move-in-hint" id="moveInHint"></div>
-      </div>
+      </div>`}
       ${ps.basedOn ? '' : `      <div class="row2">
         <div class="field">
           <label for="bedroomsInput">Number of bedrooms</label>
@@ -5237,10 +5237,10 @@ function renderSetup(){
             ${['Furnished','Part Furnished','Unfurnished'].map(t => `<option value="${t}" ${ps.furnishing===t?'selected':''}>${t}</option>`).join('')}
           </select>
         </div>
-        <div class="field">
+        ${/Inspection/.test(ps.inspectionType) ? '' : `<div class="field">
           <label for="agentInput">Managing agent / landlord <span class="opt">optional</span></label>
           <input class="input" id="agentInput" type="text" value="${escapeHtml(ps.managingAgent)}" oninput="pendingSetup.managingAgent=this.value">
-        </div>
+        </div>`}
       </div>
 
       ${ps.basedOn ? `<div class="section-title">Rooms</div><div class="room-count-hint">${ps.basedOn.rooms.map(r => escapeHtml(r.name)).join(' · ')}<br>Copied from the earlier report. You can add items in each room as you go.</div>` : `
@@ -5821,8 +5821,18 @@ function renderDone(){
 function render(){
   const app = document.getElementById('app');
   document.body.classList.toggle('simple', simpleOn());
-  try { renderStepper(); renderInner(app); } finally { usPage(); try { updateLeftBtn(); } catch (e) {} }
+  try { renderStepper(); renderInner(app); } finally { usPage(); try { updateLeftBtn(); } catch (e) {} try { updateBrandLabel(); } catch (e) {} }
   try { updateHandoff(); } catch (e) {}
+}
+// For a midterm/interim or renewal inspection the app presents as a "Midterm inspection", not the DIY Inventory
+// brand (an inspection link a tenant opens should say "Midterm inspection", not "DIY Inventory").
+function updateBrandLabel(){
+  try {
+    const t = (state && state.meta && state.meta.inspectionType) || (typeof pendingSetup !== 'undefined' && pendingSetup && pendingSetup.inspectionType) || '';
+    const label = /Interim/.test(t) ? 'Midterm inspection' : /Renewal/.test(t) ? 'Renewal inspection' : 'DIY Inventory';
+    const bt = document.querySelector('.bt');
+    if (bt && bt.textContent !== label) bt.textContent = label;
+  } catch (e) {}
 }
 // What's left to do (the owner: "sometimes it's difficult to go back and work out how to complete it or what's
 // outstanding"): every outstanding thing in walk-round order, each one a tap that goes straight to it (the room, the

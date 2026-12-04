@@ -358,6 +358,21 @@ const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&l
 // The site's public address: PUBLIC_URL (e.g. your own domain), else Railway's, else this request's host.
 const PUBLIC_BASE = (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).trim().replace(/\/+$/, '');
 const canonicalBase = req => PUBLIC_BASE || siteBase(req);
+
+// Inspection link for Fixflow (or any agency tool): given an agency tenant-link token (AGT-…) and a property
+// address, return the ready "midterm inspection" link the tenant opens (a mid-term / interim inspection, no
+// move-in date, no managing agent). Possession of the AGT- token is the authorisation; the link is the access.
+const inspLinkLimiter = reports.limiter(120, 60 * 60 * 1000);
+app.get('/api/inspection-link', (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  if (!inspLinkLimiter(reports.clientIp(req))) return res.status(429).json({ ok: false, error: 'busy' });
+  const token = String(req.query.token || req.query.access || '').trim();
+  const address = String(req.query.address || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200);
+  if (!/^AGT-[A-Za-z0-9_-]{12,}$/.test(token) || !reports.agentByToken(token)) return res.status(404).json({ ok: false, error: 'unknown or invalid tenant-link token' });
+  const base = PUBLIC_BASE || siteBase(req);
+  const url = base + '/?access=' + encodeURIComponent(token) + '&start=inspection' + (address ? '&address=' + encodeURIComponent(address) : '');
+  res.json({ ok: true, url, type: 'Interim Inspection', start: 'inspection' });
+});
 const VERIFY = [['google-site-verification', process.env.GOOGLE_SITE_VERIFICATION], ['msvalidate.01', process.env.BING_SITE_VERIFICATION]]
   .filter(([, v]) => v && String(v).trim()).map(([n, v]) => '<meta name="' + n + '" content="' + escHtml(String(v).trim()) + '">').join('\n');
 // Structured data for search engines, on every page: who we are, plus anything the page adds (pg.jsonld).
