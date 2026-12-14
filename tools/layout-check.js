@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path');
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/+$/, '');
 const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : ''; };
 const adminPw = arg('--admin') || process.env.ADMIN_PASSWORD || '';
-const WIDTHS = [360, 390, 768, 1024, 1280, 1440];
+const WIDTHS = arg('--width') ? [+arg('--width')] : [360, 390, 768, 1024, 1280, 1440];
 const PUBLIC = ['/', '/how-it-works', '/pricing', '/faq', '/contact', '/privacy', '/buy', '/my-report', '/agents', '/inventory-companies',
   '/landlords', '/certificates', '/property-report', '/guides', '/checklists', '/inventory-template', '/inventory-clerk', '/floor-plan', '/us', '/inventory-for-self-managing-landlords', '/feedback', '/reviews', '/app'];
 // The app's inner screens (the owner, 3 Dec 2026: "Keys, meters & sign-off" was white on white on the last room):
@@ -32,7 +32,7 @@ const shots = path.join(__dirname, 'layout-shots'); fs.mkdirSync(shots, { recurs
 // Runs in the page: returns the problems a person would notice.
 function inspect(){
   const out = [], W = document.documentElement.clientWidth, vis = el => { const s = getComputedStyle(el), r = el.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 0 && r.height > 0; };
-  const name = el => { const t = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40); return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + (t ? ' "' + t + '"' : ''); };
+  const name = el => { const t = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40); return el.tagName.toLowerCase() + (el.name ? '[name=' + el.name + ']' : '') + (el.type && el.tagName === 'INPUT' ? '[type=' + el.type + ']' : '') + (el.id ? '#' + el.id : '') + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + (t ? ' "' + t + '"' : ''); };
   if (document.documentElement.scrollWidth > W + 2) out.push({ kind: 'page scrolls sideways', detail: document.documentElement.scrollWidth + 'px wide in a ' + W + 'px window' });
   // Controls cut off by a box that hides overflow (or by the window).
   document.querySelectorAll('a.btn, button, .btn, input:not([type=hidden]), select, textarea, summary').forEach(el => {
@@ -87,6 +87,28 @@ function inspect(){
     const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
     if (ox > 6 && oy > 6) { const cx = Math.max(a.left, b.left) + ox / 2, cy = Math.max(a.top, b.top) + oy / 2; if (cy < 0 || cy > innerHeight) { window.scrollTo(0, cy + scrollY - innerHeight / 2); } }
     if (ox > 6 && oy > 6 && (() => { const A = bs[i][0].getBoundingClientRect(), B = bs[j][0].getBoundingClientRect(), x = Math.max(A.left, B.left) + ox / 2, y = Math.max(A.top, B.top) + oy / 2, hit = document.elementFromPoint(x, y); return hit && (bs[i][0].contains(hit) || bs[j][0].contains(hit)); })()) out.push({ kind: 'overlapping buttons', detail: name(bs[i][0]) + ' and ' + name(bs[j][0]) }); }
+  // Text or form fields hidden under another box (13 Dec 2026, on the sister site Rentwick: a sticky photo and summary
+  // panel sat on top of a form's question and postcode box). Each heading, question, label, field and button is scrolled
+  // to the middle, top and bottom of the window in turn and the page is asked what is on top at a few points inside it;
+  // it's reported only when another box (not the element, its children, parents or own label) covers it in every
+  // position, so a bar or button pinned to the screen that you can scroll past isn't counted.
+  document.documentElement.style.scrollBehavior = 'auto';
+  const coverOf = el => { const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return null;
+    for (const [x, y] of [[r.left + r.width / 2, r.top + r.height / 2], [r.left + Math.min(12, r.width / 4), r.top + r.height / 2], [r.right - Math.min(12, r.width / 4), r.top + r.height / 2]]) {
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      const hit = document.elementFromPoint(x, y); if (!hit || el.contains(hit) || hit.contains(el)) continue;
+      const lab = el.closest('label'); if (lab && lab.contains(hit)) continue;
+      if (el.labels && [...el.labels].some(l => l.contains(hit))) continue;
+      return hit; }
+    return null; };
+  const cands = [...document.querySelectorAll('h1, h2, h3, legend, label, input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select, textarea, button, a.btn, .btn')]
+    .filter(el => vis(el) && !el.closest('[hidden], [aria-hidden="true"], .hp, details:not([open]) > :not(summary)') && el.tabIndex >= 0 && !/-9999/.test(el.getAttribute('style') || '') && !(el.parentElement && /-9999/.test(el.parentElement.getAttribute('style') || ''))).slice(0, 220);
+  for (const el of cands) {
+    let hid = null;
+    for (const at of ['center', 'start', 'end']) { el.scrollIntoView({ block: at, inline: 'nearest' }); if (at === 'start') window.scrollBy(0, -120); if (at === 'end') window.scrollBy(0, 120); hid = coverOf(el); if (!hid) break; }
+    if (hid) out.push({ kind: 'hidden under something', detail: name(el) + ' is covered by ' + name(hid) });
+  }
+  window.scrollTo(0, 0);
   const seen = new Set(); return out.filter(x => { const k = x.kind + x.detail; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 25);
 }
 
