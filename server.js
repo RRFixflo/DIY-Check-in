@@ -62,6 +62,8 @@ app.get(['/health', '/healthz'], (req, res) => res.json({ ok: true }));
 }
 // Visit and funnel counts for /admin/analytics (no cookies, no IP addresses kept): analytics.js.
 analytics.mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, codeAccess: reports.codeAccess, isPurchase: purchases.isToken, clientIp: reports.clientIp, limiter: reports.limiter, PUBLIC_BASE: process.env.PUBLIC_URL || '' });
+// Read-only, counts-only summary feed for the owner's portfolio command centre (HQ_KEY-gated): hq.js.
+require('./hq').mount(app, { REPORTS_DIR: reports.REPORTS_DIR });
 // Cloudflare Turnstile on the public website's POST forms, only once TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set: turnstile.js.
 const turnstile = require('./turnstile');
 app.use(turnstile.middleware(reports.clientIp));
