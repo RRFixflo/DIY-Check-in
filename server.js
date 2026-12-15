@@ -27,6 +27,10 @@ const ANTHROPIC_MODEL = (process.env.ANTHROPIC_MODEL || '').trim() || 'claude-op
 // takes the server-side fallback, so a declined photo is retried on another model in the same call.
 const AI_EFFORT = /^claude-(opus|sonnet|fable|haiku)-5/.test(ANTHROPIC_MODEL);
 const AI_FALLBACK = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(ANTHROPIC_MODEL);
+// Writing (weekly guides, growth articles) can use a different model from the routine photo work (the owner, 15 Dec 2026:
+// routine jobs on Haiku to save credit). GROWTH_MODEL, else ANTHROPIC_MODEL.
+const WRITER_MODEL = (process.env.GROWTH_MODEL || '').trim() || ANTHROPIC_MODEL;
+const extraFor = m => ({ ...(/^claude-(opus|sonnet|fable|haiku)-5/.test(m) ? { output_config: { effort: 'low' } } : {}), ...(/^claude-(opus-5|fable-5|sonnet-5-5)/.test(m) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) });
 
 const anthropic = ANTHROPIC_API_KEY ? new Anthropic({ apiKey: ANTHROPIC_API_KEY }) : null;
 
@@ -508,7 +512,7 @@ const seoMount = require('./seo').mount(app, { ROOT: __dirname, REPORTS_DIR: rep
 feedback.attach(seoMount);   // /reviews joins the sitemap once a comment is approved
 // SEO autopilot: a weekly guide for letting agents and landlords with several properties, and titles tuned from Search Console.
 const seoAuto = require('./seoauto').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, seo: seoMount, notify: reports.notifyOwner, isOwner: reports.isOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE,
-  ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extractJson, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
+  ai: anthropic ? { client: anthropic, model: WRITER_MODEL, extractJson, extra: extraFor(WRITER_MODEL) } : null });
 seoOverride = seoAuto.override;
 // Growth engine (growth/, shared with the other projects; settings in growth.config.js): keyword research and a content
 // calendar, refresh suggestions from Search Console, automatic internal links, AI visibility, link outreach and social
@@ -518,7 +522,7 @@ seoOverride = seoAuto.override;
   const titleOf = p => { const g = seoMount.guides().find(x => '/guides/' + x.slug === p); return g ? g.title : p.replace(/^\//, '').replace(/[-/]/g, ' '); };
   const growth = require('./growth').mount(app, Object.assign(gcfg, {
     dataDir: reports.REPORTS_DIR, port: () => PORT, isOwner: reports.isOwner, notify: reports.notifyOwner, adminHome: '/admin',
-    ai: anthropic ? { client: anthropic, model: process.env.GROWTH_MODEL || ANTHROPIC_MODEL, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null,
+    ai: anthropic ? { client: anthropic, model: WRITER_MODEL, extra: extraFor(WRITER_MODEL) } : null,
     pages: () => seoMount.paths.filter(p => !/^\/(us|checklists\/|certificates\/|inventory-reports\/)/.test(p) || p.split('/').length < 3).map(p => ({ path: p, title: titleOf(p) })),
     guides: () => seoMount.guides(),
     publish: (g, quiet) => { seoMount.removeGuide(g.slug); seoMount.addGuide({ slug: g.slug, cat: g.cat, title: g.title, desc: g.desc, date: g.date, updated: g.updatedAt ? g.updatedAt.slice(0, 10) : undefined, body: g.body, auto: true }, quiet); },
