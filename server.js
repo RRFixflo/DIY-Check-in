@@ -616,10 +616,7 @@ const PREVIEW_BOT = /facebookexternalhit|facebookcatalog|WhatsApp|Twitterbot|Sla
 app.use((req, res, next) => {
   if ((req.method !== 'GET' && req.method !== 'HEAD') || !PREVIEW_BOT.test(String(req.headers['user-agent'] || ''))) return next();
   if (req.path !== '/' && !/^\/app\/?$/.test(req.path)) return next();   // anything else is a real page or a 404
-  // A link to the app (a tenant link, an access code, /app) shows our logo in the preview, not the website's picture (the owner, 15 Dec 2026).
-  const appLink = req.path !== '/' || ['access', 'start', 'from', 'code'].some(k => req.query[k] != null);
-  const html = appLink ? sitePage('home', req).replace(/<meta property="og:image" content="[^"]*">\s*<meta property="og:image:width" content="\d+">\s*<meta property="og:image:height" content="\d+">\s*<meta property="og:image:alt" content="[^"]*">/, m => `<meta property="og:image" content="${m.match(/content="([^"]*?)\/img\/og\.jpg"/)[1]}/icons/icon-512.png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta property="og:image:alt" content="DIY Inventory logo">`)
-    .replace('<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:card" content="summary">').replace(/(<meta name="twitter:image" content="[^"]*?)\/img\/og\.jpg"/, '$1/icons/icon-512.png"') : sitePage('home', req);
+  const html = sitePage('home', req);   // every page's preview shows the logo (views/layout.html)
   res.set('Cache-Control', 'public, max-age=3600').type('html').send(html);
 });
 
