@@ -267,6 +267,26 @@ function mount(app, ctx){
       return item;
     } catch (e) { s.makeFailAt = new Date().toISOString(); logLine(s, 'Couldn’t make today’s ' + kind + ': ' + e.message); write(s); return null; }
   }
+  // A Story every day (the owner, 15 Dec 2026: "I want stories posted everyday for all projects"), at s.storyHour (13:00,
+  // after the day's post): the newest picture post, framed 1080×1920 by story.js (whole picture over a blurred copy of
+  // itself) and posted as a Story. Stories have no caption. Kept in DIR/made/<id>-story.jpg, served at /social/made/.
+  async function postStory(s, today){
+    s.lastStoryDay = today; write(s);                      // claim the day first (no double Story on a slow publish)
+    try {
+      const St = require('./story'), a = account(); if (!a) return;
+      const it = St.pick(s.items); const f = it && it.media[0];
+      if (!f) { logLine(s, 'No picture post yet for today’s Story'); write(s); return; }
+      const src = /^made\//.test(f) ? path.join(DIR, f) : path.join(LIBDIR, f);
+      const name = 'made/' + crypto.randomBytes(6).toString('hex') + '-story.jpg';
+      fs.mkdirSync(path.join(DIR, 'made'), { recursive: true });
+      await St.frame(src, path.join(DIR, name));
+      const tok = unseal(a.tok);
+      await St.publish({ base: baseFor(tok), uid: a.uid, tok, imageUrl: mediaUrl(name) });
+      s.stories = [{ at: new Date().toISOString(), from: f }].concat(s.stories || []).slice(0, 60);
+      logLine(s, 'Story posted (from ' + f + ')');
+    } catch (e) { logLine(s, 'Couldn’t post today’s Story: ' + e.message); }
+    write(s);
+  }
   async function tick(){
     if (process.env.SOCIAL_AUTO === 'off') return;
     const s = read();
@@ -275,10 +295,12 @@ function mount(app, ctx){
     const hour = londonHour(), today = londonDay(), due = [];
     if (hour >= (s.hour || 11) && s.lastDay !== today) due.push('post');
     if (hour >= (s.reelHour || 18) && s.lastReelDay !== today) due.push('reel');
+    if (hour >= (s.storyHour || 13) && s.lastStoryDay !== today) due.push('story');
     if (!due.length) return;
     const gone = retired(); (s.items || []).forEach(x => { if (x.status === 'queued' && !x.made && gone.has((x.media || [])[0])) { x.status = 'posted'; x.already = true; x.postedAt = x.postedAt || new Date().toISOString(); logLine(s, 'Already posted by hand, so not posted again: ' + x.media[0]); } });
     try { await syncFromInstagram(s); write(s); } catch (e) { logLine(s, 'Couldn’t read the account’s posts, so nothing posted: ' + e.message); write(s); return; }
     for (const kind of due) {
+      if (kind === 'story') { await postStory(s, today); continue; }
       const isK = x => (kind === 'reel') === isVideo((x.media || [])[0] || '');
       let next = s.items.find(x => x.status === 'queued' && isK(x));
       if (!next) next = await refill(s, kind);

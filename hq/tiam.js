@@ -8,7 +8,7 @@
 //             DATA_DIR/tiam/lib and each checked once by Claude: kept only when it clearly shows food, a drink, a dessert
 //             or the café itself — no faces, no other brands, no flyers, events or politics — and matched to a dish on
 //             the menu (content/tiam-menu.json, read from the café's Uber Eats page; no prices or deals kept).
-//   Posts     12:45 and 16:30 a designed picture post, 19:30 a Reel (London time). Each uses the café photo used least
+//   Posts     12:45 and 16:30 a designed picture post, 19:30 a Reel (London time), a Story at 13:30. Each uses the café photo used least
 //             recently; Claude writes about what that photo shows, from the menu's own wording, checked in code:
 //             no prices, deals or offers, never the address or "visit us" (the owner), no superlatives, no other
 //             companies' names, "Order on Uber Eats" as the call to action, no headline used before.
@@ -29,6 +29,7 @@ const BANNED = [
   [/healthy|guilt[- ]free|superfood|cures?\b/i, 'a health claim'],
   [/\bai\b|artificial intelligence|generated/i, 'mentions AI']];
 
+const storyLib = () => { try { return require('../story'); } catch (e) { return require('./story'); } };
 function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = '/admin/tiam', media = '/tiam-media', signIn = '/admin', base, maker: makerFile = './social-make', fonts = path.join(__dirname, 'fonts') }){
   const R = route, MEDIA = media, BASE = (base || process.env.TIAM_MEDIA_BASE || 'https://localestateagents.co.uk').replace(/\/+$/, '');
   const DIR = path.join(dataDir, 'tiam'), FILE = path.join(DIR, 'state.json'), LIB = path.join(DIR, 'lib');
@@ -271,6 +272,20 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
         catch (e) { s = read(); s.done[key] = ''; s.failAt = new Date().toISOString(); logLine(s, `${sl.k} ${sl.kind} not posted: ${e.message}`); write(s); say('Tiam: post failed', e.message); }
         break;
       }
+      // A Story every day at 13:30 (the owner, 15 Dec 2026: "stories posted everyday for all projects"): the newest
+      // picture post, framed 1080×1920 (../story.js; the whole picture over a blurred copy of itself), no caption.
+      const sk = t.day + ':story', last = (s.posts || []).find(x => x.kind === 'post' && x.media);
+      if (t.mins >= 13 * 60 + 30 && !s.done[sk] && last) {
+        s.done[sk] = 'started'; write(s);
+        try {
+          const name = path.basename(last.media, '.jpg') + '-story.jpg';
+          await storyLib().frame(path.join(MADE, last.media), path.join(MADE, name));
+          const c = await g(`/${uid()}/media`, { method: 'POST', body: new URLSearchParams({ media_type: 'STORIES', image_url: BASE + MEDIA + '/' + name }) });
+          for (let i = 0; i < 10; i++) { const st = await g(`/${c.id}?fields=status_code`); if (st.status_code === 'FINISHED') break; await new Promise(r => setTimeout(r, 3000)); }
+          await g(`/${uid()}/media_publish`, { method: 'POST', body: new URLSearchParams({ creation_id: c.id }) });
+          s = read(); s.done[sk] = 'posted'; logLine(s, `Story posted ("${last.headline}")`); write(s);
+        } catch (e) { s = read(); s.done[sk] = 'failed'; logLine(s, 'Story not posted: ' + e.message); write(s); }
+      }
       const keep = Object.keys(s.done).filter(k => k >= new Date(Date.now() - 4 * 864e5).toISOString().slice(0, 10)); s = read(); s.done = Object.fromEntries(keep.map(k => [k, s.done[k]])); write(s);
     } catch (e) { console.error('tiam:', e.message); } finally { busy = false; }
   }
@@ -292,7 +307,7 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
     const media = it => it.kind === 'reel' ? `<video src="${MEDIA}/${esc(it.media)}" controls playsinline style="width:100%;max-width:280px;border-radius:10px"></video>` : `<img src="${MEDIA}/${esc(it.media)}" style="width:100%;max-width:280px;border-radius:10px">`;
     const btn = (action, label, extra) => `<form method="post" action="${action}" style="display:inline">${extra || ''}<button class="btn sm${/Post|Make/.test(label) ? '' : ' line'}">${label}</button></form>`;
     const html = `${req.query.m ? `<div class="flash">${esc(String(req.query.m).slice(0, 200))}</div>` : ''}
-<p>Automatic Instagram posting for <b>@tiamlondon</b>: a picture post at 12:45 and 16:30 and a Reel at 19:30 (London time), each made from the café's own photos with the wording from its Uber Eats menu. Never prices, deals or the address.</p>
+<p>Automatic Instagram posting for <b>@tiamlondon</b>: a picture post at 12:45 and 16:30, a Story at 13:30 and a Reel at 19:30 (London time), each made from the café's own photos with the wording from its Uber Eats menu. Never prices, deals or the address.</p>
 <p><b>Account:</b> ${tok() ? 'connected' : 'not connected (TIAM_IG_TOKEN not set)'} · <b>Daily posting:</b> ${on ? 'on' : 'off'} ${process.env.TIAM_AUTO ? '(set by TIAM_AUTO)' : btn(R + '/toggle', on ? 'Switch off' : 'Switch on')} · <b>Photos:</b> ${ok.length} usable of ${lib.filter(x => x.w).length} copied (${lib.filter(x => x.w && x.ok === undefined).length} still to check) ${btn(R + '/sync', 'Get and check photos now')}</p>
 <p>${btn(R + '/make', '🖼 Make a post now', '<input type="hidden" name="kind" value="post">')} ${btn(R + '/make', '🎬 Make a Reel now', '<input type="hidden" name="kind" value="reel">')} <span class="meta">Made into the list below, not posted, so you can look first.</span></p>
 <h2>Waiting for you (${(s.queue || []).length})</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px">${(s.queue || []).map((it, n) => `<div class="lbox">${media(it)}<p><b>${esc(it.headline)}</b></p><p class="meta" style="white-space:pre-wrap">${esc(it.caption)}</p>${btn(R + '/q/' + n + '/post', 'Post it now')} ${btn(R + '/q/' + n + '/delete', 'Delete')}</div>`).join('') || '<p class="meta">Nothing waiting.</p>'}</div>
