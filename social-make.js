@@ -86,7 +86,20 @@ function create(cfg){
     await base.composite(layers).jpeg({ quality: 90 }).toFile(file);
   }
 
-  function ffmpeg(args){ return new Promise((res, rej) => execFile(require('ffmpeg-static'), args, { timeout: 180000, maxBuffer: 8 << 20 }, (e, so, se) => e ? rej(new Error('ffmpeg: ' + String(se || e.message).split('\n').filter(Boolean).slice(-2).join(' '))) : res())); }
+  // Run ffmpeg at the lowest OS priority so a long encode can never starve the web server. A full-tilt render on
+  // this shared-CPU container pegged every core, Node couldn't accept connections, and the Railway proxy returned
+  // 502 "connection dial timeout" for the whole render — Googlebot saw it as a Server error (5xx) (Search Console,
+  // 8 Dec 2026). `nice` lets Node preempt the encode and keep serving; we fall back to a plain run where it's absent.
+  function ffmpeg(args){
+    const bin = require('ffmpeg-static'), opts = { timeout: 180000, maxBuffer: 8 << 20 };
+    const fail = (e, se) => new Error('ffmpeg: ' + String(se || (e && e.message) || 'failed').split('\n').filter(Boolean).slice(-2).join(' '));
+    return new Promise((res, rej) => {
+      execFile('nice', ['-n', '19', bin, ...args], opts, (e, so, se) => {
+        if (e && e.code === 'ENOENT') return execFile(bin, args, opts, (e2, so2, se2) => e2 ? rej(fail(e2, se2)) : res());
+        return e ? rej(fail(e, se)) : res();
+      });
+    });
+  }
 
   async function renderReel(spec, state, file){
     const tmp = file + '.d'; fs.mkdirSync(tmp, { recursive: true });
@@ -97,7 +110,8 @@ function create(cfg){
     try {
       for (let i = 0; i < n; i++) await slide(slides[i], i, n, photoFor(state), path.join(tmp, i + '.jpg'));
       fs.copyFileSync(path.join(tmp, '0.jpg'), file.replace(/\.mp4$/, '-cover.jpg'));   // the Reel's cover on Instagram: its first slide, never a blank frame
-      const args = ['-y'];
+      // Cap filter threads too, so even without `nice` the render leaves CPU for the web server.
+      const args = ['-y', '-filter_complex_threads', '2'];
       for (let i = 0; i < n; i++) args.push('-i', path.join(tmp, i + '.jpg'));   // one picture each; zoompan makes the frames
       if (voice) args.push('-i', voice); else args.push('-f', 'lavfi', '-t', String(n * D), '-i', 'anullsrc=r=48000:cl=stereo');
       // Smooth motion: each slide is zoomed on a 3× copy (zoompan works in whole pixels, so zooming the full-size slide
@@ -106,7 +120,7 @@ function create(cfg){
       const f = slides.map((_, i) => `[${i}:v]scale=3240:5760:flags=lanczos,zoompan=z='${i % 2 ? `1.06-0.06*on/${frames}` : `1+0.06*on/${frames}`}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1080x1920:fps=30,setsar=1,format=yuv420p[v${i}]`).join(';')
         + ';' + slides.slice(1).map((_, k) => `${k ? `[x${k}]` : '[v0]'}[v${k + 1}]xfade=transition=fade:duration=${XF}:offset=${((k + 1) * (D - XF)).toFixed(3)}${k === n - 2 ? `,fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4[v]` : `[x${k + 1}]`}`).join(';')
         + (voice ? `;[${n}:a]adelay=400|400,apad,aresample=48000,aformat=channel_layouts=stereo,atrim=0:${total.toFixed(3)}[a]` : '');
-      args.push('-filter_complex', f, '-map', '[v]', '-map', voice ? '[a]' : n + ':a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file);
+      args.push('-filter_complex', f, '-map', '[v]', '-map', voice ? '[a]' : n + ':a', '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '22', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '30', '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart', file);
       await ffmpeg(args);
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
@@ -208,6 +222,6 @@ Reply with JSON only:
     return { post: { media: 'made/' + id + '.jpg', caption: o.post.caption.trim() + tags, headline: o.post.headline },
              reel: { media: 'made/' + id + '.mp4', caption: o.reel.caption.trim() + (voiced ? '\n\nVoiceover: AI-generated voice.' : '') + tags, headline: o.reel.slides[0].text, voiced, voiceError: state.voiceError || '' } };
   }
-  return { makeDaily, renderPost, renderReel, check, DIR };
+  return { makeDaily, renderPost, renderReel, check, speak, DIR };
 }
 module.exports = { create };

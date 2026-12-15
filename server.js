@@ -596,6 +596,37 @@ require('./marketing').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: r
 require('./social').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE, esc: escHtml,
   ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, extra: { ...(AI_EFFORT ? { output_config: { effort: 'low' } } : {}), ...(AI_FALLBACK ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null });
 
+// The owner's command centre at /hq (the owner: "host the command centre in diy inventory domain"; hq/hq.js, the same
+// file as the command-centre repo's): every project's visitors, sales, leads and to-dos on one page, read from each
+// site's counts-only /api/hq feed (key HQ_KEY; this site's is in hq.js). Signed in = signed in to /admin. No extra server.
+// Mounted after the Tiam poster below, whose pages live under /hq/tiam.
+
+// Tiam London's Instagram (the owner's café, a separate business): daily posts and a Reel made from the café's own
+// photos, run inside the command centre at /hq/tiam (hq/tiam.js, moved here from Local Estate Agents, Dec 2026).
+function hqSameOrigin(req){
+  const o = req.get('origin') || req.get('referer') || '';
+  try { return new URL(o).host === req.get('host'); } catch (e) { return false; }
+}
+const tiamPage = (req, { title, html }) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${escHtml(title)} · Command Centre</title><style>
+:root{--navy:#0f2347;--ink:#16213a;--mut:#5b6884;--line:#dfe5f0}*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}header a{color:#cfe0ff;text-decoration:none;margin-left:14px}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 40px}h1{font-size:24px;margin:0}h2{margin:28px 0 10px;font-size:19px}
+.btn{display:inline-block;background:var(--navy);color:#fff;border:0;border-radius:999px;padding:9px 16px;font:600 14px/1.2 inherit;cursor:pointer;margin:2px 0}.btn.line{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+.lbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}.lbox img{width:100%;border-radius:10px}.meta{color:var(--mut);font-size:14px}.flash{background:#e8f1ff;border:1px solid #b9d2ff;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+ul{padding-left:20px}a{color:#2453b8}
+</style></head><body><header><b>◆ Command Centre · ${escHtml(title)}</b><nav><a href="/hq">All projects</a><a href="/admin">DIY admin</a></nav></header><main><h1>${escHtml(title)}</h1>${html}</main></body></html>`;
+try {
+  const tiamModel = (process.env.TIAM_MODEL || ANTHROPIC_MODEL).trim();
+  const tiamTick = require('./hq/tiam').mount(app, { dataDir: reports.REPORTS_DIR, isAdmin: reports.isOwner, sameOrigin: hqSameOrigin,
+    notify: (title, message) => reports.notifyOwner({ title, message, click: (PUBLIC_BASE || '') + '/hq/tiam' }),
+    ai: anthropic ? { client: anthropic, model: tiamModel, extra: { ...(/^claude-(opus|sonnet|fable|haiku)-5/.test(tiamModel) ? { output_config: { effort: 'low' } } : {}), ...(/^claude-(opus-5|fable-5|sonnet-5-5)/.test(tiamModel) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}) } } : null,
+    layout: tiamPage, route: '/hq/tiam', media: '/hq/tiam-media', signIn: '/admin', base: PUBLIC_BASE || 'https://diyinventory.co.uk',
+    maker: path.join(__dirname, 'social-make'), fonts: path.join(__dirname, 'fonts') });
+  void tiamTick;
+} catch (e) { console.error('tiam poster failed to start:', e.message); }
+require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin',
+  feeds: { diy: process.env.DIY_FEED || 'http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/hq' }, links: [{ href: '/hq/tiam', label: 'Tiam Instagram' }, { href: '/admin', label: 'DIY admin' }] });
+
 // Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
 // hour, ntfy) with the report's address, the screen they're on, what's left and a link to their backup on /admin.
 app.post('/api/help', express.json({ limit: '32kb' }), (req, res) => {
