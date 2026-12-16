@@ -112,7 +112,7 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   // ---- Writing, checked in code -----------------------------------------------------------------------------------
   function check(o, recent, kind){
     const why = [], all = kind === 'reel' ? [o.caption, o.voiceover].concat((o.slides || []).map(x => x.text)) : [o.kicker, o.headline, o.sub, o.caption];
-    for (const t of all) for (const [re, w] of BANNED) if (re.test(String(t || '').replace(/order on uber eats/ig, ''))) { why.push(w + ': "' + String(t).slice(0, 60) + '"'); break; }
+    for (const t of all) for (const [re, w] of BANNED) { const m = String(t || '').replace(/order on uber eats/ig, '').match(re); if (m) { why.push(w + ': remove the words "' + m[0] + '"'); break; } }
     if (kind === 'reel') {
       if (!Array.isArray(o.slides) || o.slides.length !== 4) why.push('needs exactly 4 slides');
       else o.slides.forEach((x, i) => { if (!x.text || x.text.length > 56) why.push('slide ' + (i + 1) + ' must be 1-56 characters'); });
@@ -136,8 +136,15 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
     const schema = { type: 'object', additionalProperties: false, required: ['kicker', 'headline', 'sub', 'caption'], properties: { kicker: { type: 'string' }, headline: { type: 'string' }, sub: { type: 'string' }, caption: { type: 'string' } } };
     let o = await claude(content, schema), why = check(o, recent, 'post');
     if (why.length) { content.push({ type: 'text', text: 'Your last reply was refused: ' + why.join('; ') + '. Fix every point.' }); o = await claude(content, schema); why = check(o, recent, 'post'); }
+    if (why.length) { o = trimCaption(o); why = check(o, recent, 'post'); }
     if (why.length) throw new Error('refused: ' + why.slice(0, 3).join('; '));
     return o;
+  }
+  // Last resort after the retry: drop the caption's sentences that break a rule (never the headline or slides).
+  function trimCaption(o){
+    const c = String(o.caption || ''), tail = (c.match(/Order on Uber Eats[\s\S]*$/i) || [''])[0], body = c.slice(0, c.length - tail.length);
+    const keep = body.split(/(?<=[.!?])\s+/).filter(x => !BANNED.some(([re]) => re.test(x)));
+    return Object.assign({}, o, { caption: (keep.join(' ').trim() + '\n\n' + (tail || 'Order on Uber Eats 👉 link in bio')).trim() });
   }
   async function writeReel(photos, recent){
     const content = [];
@@ -146,6 +153,7 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
     const schema = { type: 'object', additionalProperties: false, required: ['slides', 'voiceover', 'caption'], properties: { slides: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } } }, voiceover: { type: 'string' }, caption: { type: 'string' } } };
     let o = await claude(content, schema), why = check(o, recent, 'reel');
     if (why.length) { content.push({ type: 'text', text: 'Your last reply was refused: ' + why.join('; ') + '. Fix every point.' }); o = await claude(content, schema); why = check(o, recent, 'reel'); }
+    if (why.length) { o = trimCaption(o); why = check(o, recent, 'reel'); }
     if (why.length) throw new Error('refused: ' + why.slice(0, 3).join('; '));
     return o;
   }
