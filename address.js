@@ -202,6 +202,16 @@ function mount(app, { limiter, clientIp }){
   const pcCache = cache(2000), itemCache = cache(5000);
   const pcLimit = limiter(40, 3600 * 1000), itemLimit = limiter(60, 3600 * 1000);
   const fail = (res, status, reason) => res.status(status).json({ ok: false, provider: PROVIDER, reason });
+  // The certificate microsites (landlord-microsites repo, Cloudflare Pages) look addresses up from the visitor's own
+  // browser, so each visitor keeps their own hourly limit. Only the sites listed in MICROSITE_ORIGINS (comma-separated,
+  // e.g. https://southwarkgassafety.co.uk) and the local preview may read these answers from another site.
+  const ORIGINS = new Set(String(process.env.MICROSITE_ORIGINS || '').split(',').map(x => x.trim().replace(/\/+$/, '')).filter(Boolean).concat(['http://localhost:8788']));
+  app.use('/api/address', (req, res, next) => {
+    const o = String(req.get('origin') || '');
+    if (o && ORIGINS.has(o)) { res.set({ 'Access-Control-Allow-Origin': o, 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET' }); }
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    next();
+  });
 
   app.get('/api/address/item/:id', async (req, res) => {
     if (!PROVIDER) return fail(res, 503, 'not-configured');
