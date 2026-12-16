@@ -30,6 +30,7 @@ const BANNED = [
   [/\bai\b|artificial intelligence|generated/i, 'mentions AI']];
 
 const storyLib = () => { try { return require('../story'); } catch (e) { return require('./story'); } };
+const HAND_POSTED = ['17923510156878142'];
 function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = '/admin/tiam', media = '/tiam-media', signIn = '/admin', base, maker: makerFile = './social-make', fonts = path.join(__dirname, 'fonts') }){
   const R = route, MEDIA = media, BASE = (base || process.env.TIAM_MEDIA_BASE || 'https://localestateagents.co.uk').replace(/\/+$/, '');
   const DIR = path.join(dataDir, 'tiam'), FILE = path.join(DIR, 'state.json'), LIB = path.join(DIR, 'lib');
@@ -101,7 +102,9 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   const usable = s => Object.entries(s.lib || {}).filter(([id, v]) => v.ok && fs.existsSync(path.join(LIB, id + '.jpg'))).map(([id, v]) => Object.assign({ id }, v));
   // The photo(s) used least recently, never the same one twice in a row; a Reel takes four of one kind when it can.
   function pick(s, count, kind){
-    const used = s.used || {}, all = usable(s).sort((a, b) => String(used[a.id] || '').localeCompare(String(used[b.id] || '')) || (b.dish ? 1 : 0) - (a.dish ? 1 : 0));
+    // Photos already posted by hand (the Red Velvet Cake post, 15 Dec 2026) count as just used, so they come round last.
+    const used = s.used || {}; for (const id of HAND_POSTED) if (!used[id]) used[id] = '2026-12-15T18:12:44Z';
+    const all = usable(s).sort((a, b) => String(used[a.id] || '').localeCompare(String(used[b.id] || '')) || (b.dish ? 1 : 0) - (a.dish ? 1 : 0));
     let list = kind ? all.filter(p => p.kind === kind) : all; if (list.length < count) list = all;
     const out = list.slice(0, count); out.forEach(p => { used[p.id] = new Date().toISOString(); }); s.used = used; return out;
   }
