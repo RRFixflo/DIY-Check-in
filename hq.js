@@ -12,6 +12,8 @@ function mount(app, ctx) {
   const readDay = k => readJson(path.join(ADIR, k + '.json')) || {};
   const last7 = () => { const a = []; for (let i = 0; i < 7; i++) a.push(readDay(londonDay(Date.now() - i * 864e5))); return a; };
   const prettyRef = h => { h = String(h || ''); if (!h || h === 'direct') return 'Direct'; return h.replace(/^www\./, ''); };
+  // Count enquiries still to action (status 'new') — follow-ups for the command centre. Handles both {list:[]} and plain-array files.
+  const enqNew = file => { const d = readJson(path.join(REPORTS_DIR, file)); const list = Array.isArray(d) ? d : (d && Array.isArray(d.list) ? d.list : []); return list.filter(x => x && (x.status === 'new' || x.status === undefined)).length; };
 
   function seoStatus() {
     try {
@@ -53,15 +55,20 @@ function mount(app, ctx) {
     const prLeads7 = sum(d => ev(d, 'property_report_lead')), prToday = ev(today, 'property_report_lead');
     const msgs7 = sum(d => ev(d, 'contact_message'));
     const srcName = topRef ? prettyRef(topRef[0]) : '';
+    const agentEnq = enqNew('agent-enquiries.json'), clerkEnq = enqNew('clerk-enquiries.json'), certBk = enqNew('bookings.json');
+    const enqWaiting = agentEnq + clerkEnq + certBk;
     res.json({
       ok: true, name: 'DIY Inventory', tag: 'Property reports',
       visitors: { today: today.visitors || 0, d7: uniq7 },
       traffic: { views7d: views7, source: srcName, page: topPath ? topPath[0] : '', phonePct: phonePct },
       money: { value: '£' + revenue7.toLocaleString('en-GB'), label: 'Revenue · 7 days', sub: sold7 + ' report' + (sold7 === 1 ? '' : 's') + ' sold', num: revenue7 },
-      leads: { today: prToday, d7: prLeads7, waiting: prLeads7 + msgs7, top: srcName },
+      leads: { today: prToday, d7: prLeads7, waiting: prLeads7 + msgs7 + enqWaiting, top: srcName },
       seo: seoStatus(),
       instagram: lastInsta(),
       todo: [
+        { label: 'Agent & landlord enquiries — follow up', count: agentEnq, url: '/admin#agentleads' },
+        { label: 'Inventory company enquiries — follow up', count: clerkEnq, url: '/admin#clerkleads' },
+        { label: 'Certificate bookings — follow up', count: certBk, url: '/admin#bookings' },
         { label: 'Property report leads (7d)', count: prLeads7, url: '/admin#prleads' },
         { label: 'Website messages (7d)', count: msgs7, url: '/admin#messages' }
       ],
