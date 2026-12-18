@@ -315,6 +315,7 @@ function mountAdmin(app, ctx){
   DIR = ctx.REPORTS_DIR;
   const { esc, requireAdmin, sameOrigin } = ctx;
   const when = t => new Date(t).toLocaleString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
+  const ago = t => { const s = Math.max(0, (Date.now() - new Date(t).getTime()) / 1000), f = (n, u) => n + ' ' + u + (n === 1 ? '' : 's') + ' ago'; if (s < 60) return 'just now'; if (s < 3600) return f(Math.floor(s / 60), 'min'); if (s < 86400) return f(Math.floor(s / 3600), 'hour'); if (s < 604800) return f(Math.floor(s / 86400), 'day'); if (s < 2592000) return f(Math.floor(s / 604800), 'week'); if (s < 31536000) return f(Math.floor(s / 2592000), 'month'); return f(Math.floor(s / 31536000), 'year'); };
   const STATUS = { new: ['New', 'wait'], confirmed: ['Confirmed', ''], done: ['Done', 'sent'], cancelled: ['Cancelled', ''] };
   // Where the booking came from: the microsite, or for the website the site that sent the visitor, the first page
   // of the visit, the page before the form, any campaign tags, and the device.
@@ -332,7 +333,7 @@ function mountAdmin(app, ctx){
   }
   function adminHTML(){
     const list = readJson(bookingsFile(), []).slice().reverse(), open = list.filter(b => b.status === 'new').length;
-    const rows = list.slice(0, 200).map(b => `<li><div style="flex:1;min-width:0"><strong>${esc(b.items.map(i => i.name).join(' + '))}</strong> <span class="pill ${(STATUS[b.status] || STATUS.new)[1]}">${(STATUS[b.status] || STATUS.new)[0]}</span>
+    const rows = list.slice(0, 200).map(b => `<li><div style="flex:1;min-width:0"><strong>${esc(b.items.map(i => i.name).join(' + '))}</strong> <span class="pill ${(STATUS[b.status] || STATUS.new)[1]}">${(STATUS[b.status] || STATUS.new)[0]}</span> <span class="pill" title="${esc(when(b.at))}">⏱ ${ago(b.at)}</span>
       <div class="sub">${b.source ? '<b>via ' + esc(b.source) + '</b> · ' : ''}${esc(b.address)}, ${esc(b.postcode)} · ${b.beds === 0 ? 'studio' : b.beds + ' bed'} · <b>${money(b.total)}</b></div>
       <div class="sub">${esc(b.name)} · <a href="tel:${esc(String(b.phone).replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a> · <a href="mailto:${esc(b.email)}">${esc(b.email)}</a> · access: ${esc(b.access || '—')}${b.when ? ' · wants: ' + esc(b.when) : ''} · ${esc(when(b.at))}</div>
       ${b.notes ? `<div class="msg">${esc(b.notes)}</div>` : ''}${originHTML(b)}</div>
