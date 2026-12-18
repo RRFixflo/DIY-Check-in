@@ -1,0 +1,893 @@
+[
+ {
+  "domain": "eicrbarkingdagenham.co.uk",
+  "service": "eicr",
+  "area": "Barking and Dagenham",
+  "brand": "Barking Dagenham EICR",
+  "layout": "bold",
+  "look": "spruce/Playfair Display/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "epcbarkingdagenham.co.uk",
+  "service": "epc",
+  "area": "Barking and Dagenham",
+  "brand": "Barking Dagenham Energy Certificates",
+  "layout": "classic",
+  "look": "plum/Archivo/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "barkingdagenhamgassafety.co.uk",
+  "service": "gas",
+  "area": "Barking and Dagenham",
+  "brand": "Barking and Dagenham Gas Safety",
+  "layout": "classic",
+  "look": "cobalt/Libre Franklin/line/line",
+  "live": false
+ },
+ {
+  "domain": "eicrbarnet.co.uk",
+  "service": "eicr",
+  "area": "Barnet",
+  "brand": "Barnet EICR Reports",
+  "layout": "classic",
+  "look": "rust/Lexend/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "barnetepc.co.uk",
+  "service": "epc",
+  "area": "Barnet",
+  "brand": "Barnet EPC Surveys",
+  "layout": "bold",
+  "look": "olive/Archivo/tint/line",
+  "live": false
+ },
+ {
+  "domain": "barnetgassafety.co.uk",
+  "service": "gas",
+  "area": "Barnet",
+  "brand": "Barnet Gas Safety Checks",
+  "layout": "bold",
+  "look": "teal/Urbanist/dark/line",
+  "live": false
+ },
+ {
+  "domain": "eicrbexley.co.uk",
+  "service": "eicr",
+  "area": "Bexley",
+  "brand": "Bexley EICR",
+  "layout": "classic",
+  "look": "wine/Lora/line/shadow",
+  "live": false
+ },
+ {
+  "domain": "epcbexley.co.uk",
+  "service": "epc",
+  "area": "Bexley",
+  "brand": "Bexley EPC Assessors",
+  "layout": "bold",
+  "look": "harbour/Space Grotesk/dark/line",
+  "live": false
+ },
+ {
+  "domain": "bexleygassafety.co.uk",
+  "service": "gas",
+  "area": "Bexley",
+  "brand": "Bexley Gas Safety Service",
+  "layout": "bold",
+  "look": "berry/Inter/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrbrent.co.uk",
+  "service": "eicr",
+  "area": "Brent",
+  "brand": "Brent EICR Testing",
+  "layout": "classic",
+  "look": "indigo/Lexend/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "brentepc.co.uk",
+  "service": "epc",
+  "area": "Brent",
+  "brand": "Brent EPC Service",
+  "layout": "bold",
+  "look": "plum/Lora/tint/shadow",
+  "live": false
+ },
+ {
+  "domain": "brentgassafety.co.uk",
+  "service": "gas",
+  "area": "Brent",
+  "brand": "Brent Gas Safety Certificates",
+  "layout": "classic",
+  "look": "teal/Inter/line/fill",
+  "live": false
+ },
+ {
+  "domain": "bromleyeicr.co.uk",
+  "service": "eicr",
+  "area": "Bromley",
+  "brand": "Bromley EICR Service",
+  "layout": "bold",
+  "look": "rust/Space Grotesk/line/fill",
+  "live": false
+ },
+ {
+  "domain": "epccertificatebromley.co.uk",
+  "service": "epc",
+  "area": "Bromley",
+  "brand": "Bromley Energy Certificates",
+  "layout": "bold",
+  "look": "harbour/Lora/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "bromleygassafety.co.uk",
+  "service": "gas",
+  "area": "Bromley",
+  "brand": "Bromley Gas Safety",
+  "layout": "classic",
+  "look": "olive/Bitter/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrcamden.co.uk",
+  "service": "eicr",
+  "area": "Camden",
+  "brand": "Camden EICR Service",
+  "layout": "bold",
+  "look": "ocean/Archivo/tint/line",
+  "live": false
+ },
+ {
+  "domain": "epccamden.co.uk",
+  "service": "epc",
+  "area": "Camden",
+  "brand": "Camden Energy Certificates",
+  "layout": "classic",
+  "look": "forest/Playfair Display/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "camdengassafety.co.uk",
+  "service": "gas",
+  "area": "Camden",
+  "brand": "Camden Gas Safety",
+  "layout": "classic",
+  "look": "teal/Lora/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrcroydon.co.uk",
+  "service": "eicr",
+  "area": "Croydon",
+  "brand": "Croydon EICR Service",
+  "layout": "classic",
+  "look": "brick/Playfair Display/centred/line",
+  "live": false
+ },
+ {
+  "domain": "epccertificatecroydon.co.uk",
+  "service": "epc",
+  "area": "Croydon",
+  "brand": "Croydon Energy Certificates",
+  "layout": "bold",
+  "look": "ocean/Lora/line/fill",
+  "live": false
+ },
+ {
+  "domain": "croydongassafety.co.uk",
+  "service": "gas",
+  "area": "Croydon",
+  "brand": "Croydon Gas Safety",
+  "layout": "bold",
+  "look": "cobalt/Manrope/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrealing.co.uk",
+  "service": "eicr",
+  "area": "Ealing",
+  "brand": "Ealing EICR Service",
+  "layout": "classic",
+  "look": "pine/Archivo/line/line",
+  "live": false
+ },
+ {
+  "domain": "epcealing.co.uk",
+  "service": "epc",
+  "area": "Ealing",
+  "brand": "Ealing Energy Certificates",
+  "layout": "bold",
+  "look": "forest/Fraunces/tint/shadow",
+  "live": false
+ },
+ {
+  "domain": "ealinggassafety.co.uk",
+  "service": "gas",
+  "area": "Ealing",
+  "brand": "Ealing Gas Safety",
+  "layout": "bold",
+  "look": "harbour/Inter/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrenfield.co.uk",
+  "service": "eicr",
+  "area": "Enfield",
+  "brand": "Enfield EICR Reports",
+  "layout": "bold",
+  "look": "ink/Fraunces/line/fill",
+  "live": false
+ },
+ {
+  "domain": "epcenfield.co.uk",
+  "service": "epc",
+  "area": "Enfield",
+  "brand": "Enfield EPC Assessors",
+  "layout": "classic",
+  "look": "moss/Sora/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "enfieldgassafety.co.uk",
+  "service": "gas",
+  "area": "Enfield",
+  "brand": "Enfield Gas Safety",
+  "layout": "classic",
+  "look": "teal/DM Serif Display/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrgreenwich.co.uk",
+  "service": "eicr",
+  "area": "Greenwich",
+  "brand": "Greenwich EICR Testing",
+  "layout": "classic",
+  "look": "mahogany/Space Grotesk/line/line",
+  "live": false
+ },
+ {
+  "domain": "epcgreenwich.co.uk",
+  "service": "epc",
+  "area": "Greenwich",
+  "brand": "Greenwich EPC Service",
+  "layout": "classic",
+  "look": "olive/Merriweather/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "greenwichgassafety.co.uk",
+  "service": "gas",
+  "area": "Greenwich",
+  "brand": "Greenwich Gas Safety",
+  "layout": "bold",
+  "look": "teal/Sora/tint/line",
+  "live": false
+ },
+ {
+  "domain": "eicrhackney.co.uk",
+  "service": "eicr",
+  "area": "Hackney",
+  "brand": "Hackney EICR Testing",
+  "layout": "classic",
+  "look": "brick/Urbanist/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "epccertificatehackney.co.uk",
+  "service": "epc",
+  "area": "Hackney",
+  "brand": "Hackney Energy Certificates",
+  "layout": "bold",
+  "look": "charcoal/Bitter/line/fill",
+  "live": false
+ },
+ {
+  "domain": "hackneygassafety.co.uk",
+  "service": "gas",
+  "area": "Hackney",
+  "brand": "Hackney Gas Safety",
+  "layout": "bold",
+  "look": "spruce/Archivo/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrhammersmithfulham.co.uk",
+  "service": "eicr",
+  "area": "Hammersmith and Fulham",
+  "brand": "H&F Electrical Reports",
+  "layout": "bold",
+  "look": "harbour/Space Grotesk/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "epchammersmithfulham.co.uk",
+  "service": "epc",
+  "area": "Hammersmith and Fulham",
+  "brand": "H&F Energy Certificates",
+  "layout": "classic",
+  "look": "brick/Sora/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "hammersmithfulhamgassafety.co.uk",
+  "service": "gas",
+  "area": "Hammersmith and Fulham",
+  "brand": "Hammersmith Fulham Gas Check",
+  "layout": "classic",
+  "look": "spruce/Inter/line/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrharingey.co.uk",
+  "service": "eicr",
+  "area": "Haringey",
+  "brand": "Haringey EICR Direct",
+  "layout": "bold",
+  "look": "ink/Bitter/line/fill",
+  "live": false
+ },
+ {
+  "domain": "haringeyepc.co.uk",
+  "service": "epc",
+  "area": "Haringey",
+  "brand": "Haringey EPC Surveys",
+  "layout": "bold",
+  "look": "brick/Space Grotesk/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "haringeygassafety.co.uk",
+  "service": "gas",
+  "area": "Haringey",
+  "brand": "Haringey Gas Safety",
+  "layout": "classic",
+  "look": "teal/Inter/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrharrow.co.uk",
+  "service": "eicr",
+  "area": "Harrow",
+  "brand": "Harrow EICR Testing",
+  "layout": "bold",
+  "look": "spruce/Urbanist/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "epccertificateharrow.co.uk",
+  "service": "epc",
+  "area": "Harrow",
+  "brand": "Harrow EPC Certificates",
+  "layout": "classic",
+  "look": "moss/Archivo/line/fill",
+  "live": false
+ },
+ {
+  "domain": "harrowgassafety.co.uk",
+  "service": "gas",
+  "area": "Harrow",
+  "brand": "Harrow Gas Safety Checks",
+  "layout": "classic",
+  "look": "ink/Manrope/tint/line",
+  "live": false
+ },
+ {
+  "domain": "eicrhavering.co.uk",
+  "service": "eicr",
+  "area": "Havering",
+  "brand": "Havering Electrical Reports",
+  "layout": "classic",
+  "look": "ocean/Fraunces/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "haveringepc.co.uk",
+  "service": "epc",
+  "area": "Havering",
+  "brand": "Havering EPC Service",
+  "layout": "bold",
+  "look": "forest/DM Serif Display/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "haveringgassafety.co.uk",
+  "service": "gas",
+  "area": "Havering",
+  "brand": "Havering Gas Safety",
+  "layout": "classic",
+  "look": "moss/Plus Jakarta Sans/tint/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrhillingdon.co.uk",
+  "service": "eicr",
+  "area": "Hillingdon",
+  "brand": "Hillingdon EICR Service",
+  "layout": "classic",
+  "look": "pine/Bitter/tint/shadow",
+  "live": false
+ },
+ {
+  "domain": "epccertificatehillingdon.co.uk",
+  "service": "epc",
+  "area": "Hillingdon",
+  "brand": "Hillingdon Energy Certificates",
+  "layout": "bold",
+  "look": "moss/Plus Jakarta Sans/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "hillingdongassafety.co.uk",
+  "service": "gas",
+  "area": "Hillingdon",
+  "brand": "Hillingdon Gas Safety",
+  "layout": "classic",
+  "look": "slate/Playfair Display/line/line",
+  "live": false
+ },
+ {
+  "domain": "eicrhounslow.co.uk",
+  "service": "eicr",
+  "area": "Hounslow",
+  "brand": "Hounslow EICR Testing",
+  "layout": "bold",
+  "look": "berry/Outfit/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "epccertificatehounslow.co.uk",
+  "service": "epc",
+  "area": "Hounslow",
+  "brand": "Hounslow Energy Certificates",
+  "layout": "classic",
+  "look": "brick/Bitter/line/shadow",
+  "live": false
+ },
+ {
+  "domain": "hounslowgassafety.co.uk",
+  "service": "gas",
+  "area": "Hounslow",
+  "brand": "Hounslow Gas Safety",
+  "layout": "classic",
+  "look": "olive/Archivo/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrislington.co.uk",
+  "service": "eicr",
+  "area": "Islington",
+  "brand": "Islington EICR Testing",
+  "layout": "bold",
+  "look": "ink/Urbanist/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "islingtonepc.co.uk",
+  "service": "epc",
+  "area": "Islington",
+  "brand": "Islington EPC Service",
+  "layout": "classic",
+  "look": "plum/Space Grotesk/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "islingtongassafety.co.uk",
+  "service": "gas",
+  "area": "Islington",
+  "brand": "Islington Gas Safety",
+  "layout": "bold",
+  "look": "pine/Inter/line/line",
+  "live": false
+ },
+ {
+  "domain": "eicrkensingtonchelsea.co.uk",
+  "service": "eicr",
+  "area": "Kensington and Chelsea",
+  "brand": "Kensington Chelsea EICR",
+  "layout": "classic",
+  "look": "plum/Manrope/tint/line",
+  "live": false
+ },
+ {
+  "domain": "epckensingtonchelsea.co.uk",
+  "service": "epc",
+  "area": "Kensington and Chelsea",
+  "brand": "Kensington Chelsea EPC",
+  "layout": "bold",
+  "look": "wine/Space Grotesk/dark/line",
+  "live": false
+ },
+ {
+  "domain": "kensingtonchelseagassafety.co.uk",
+  "service": "gas",
+  "area": "Kensington and Chelsea",
+  "brand": "Kensington Chelsea Gas Safety",
+  "layout": "bold",
+  "look": "ocean/Archivo/line/line",
+  "live": false
+ },
+ {
+  "domain": "eicrkingston.co.uk",
+  "service": "eicr",
+  "area": "Kingston upon Thames",
+  "brand": "Kingston EICR Service",
+  "layout": "bold",
+  "look": "wine/Manrope/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "epckingston.co.uk",
+  "service": "epc",
+  "area": "Kingston upon Thames",
+  "brand": "Kingston Energy Certificates",
+  "layout": "classic",
+  "look": "moss/Merriweather/centred/line",
+  "live": false
+ },
+ {
+  "domain": "kingstongassafety.co.uk",
+  "service": "gas",
+  "area": "Kingston upon Thames",
+  "brand": "Kingston Gas Safety",
+  "layout": "bold",
+  "look": "charcoal/Inter/line/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrlambeth.co.uk",
+  "service": "eicr",
+  "area": "Lambeth",
+  "brand": "Lambeth EICR Testing",
+  "layout": "classic",
+  "look": "rust/Playfair Display/line/shadow",
+  "live": false
+ },
+ {
+  "domain": "epclambeth.co.uk",
+  "service": "epc",
+  "area": "Lambeth",
+  "brand": "Lambeth Energy Certificates",
+  "layout": "bold",
+  "look": "ocean/Urbanist/tint/line",
+  "live": false
+ },
+ {
+  "domain": "lambethgassafety.co.uk",
+  "service": "gas",
+  "area": "Lambeth",
+  "brand": "Lambeth Gas Safety",
+  "layout": "classic",
+  "look": "plum/Fraunces/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrlewisham.co.uk",
+  "service": "eicr",
+  "area": "Lewisham",
+  "brand": "Lewisham EICR Centre",
+  "layout": "bold",
+  "look": "brick/Archivo/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "epclewisham.co.uk",
+  "service": "epc",
+  "area": "Lewisham",
+  "brand": "Lewisham EPC Surveys",
+  "layout": "classic",
+  "look": "cobalt/Urbanist/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "lewishamgassafety.co.uk",
+  "service": "gas",
+  "area": "Lewisham",
+  "brand": "Lewisham Gas Safety",
+  "layout": "classic",
+  "look": "rust/Fraunces/line/line",
+  "live": false
+ },
+ {
+  "domain": "eicrmerton.co.uk",
+  "service": "eicr",
+  "area": "Merton",
+  "brand": "Merton EICR Testing",
+  "layout": "bold",
+  "look": "navy/Bitter/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "epcmerton.co.uk",
+  "service": "epc",
+  "area": "Merton",
+  "brand": "Merton Energy Certificates",
+  "layout": "bold",
+  "look": "charcoal/Manrope/tint/shadow",
+  "live": false
+ },
+ {
+  "domain": "mertongassafety.co.uk",
+  "service": "gas",
+  "area": "Merton",
+  "brand": "Merton Gas Safety",
+  "layout": "classic",
+  "look": "pine/Merriweather/line/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrnewham.co.uk",
+  "service": "eicr",
+  "area": "Newham",
+  "brand": "Newham EICR Service",
+  "layout": "bold",
+  "look": "forest/Manrope/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "newhamepc.co.uk",
+  "service": "epc",
+  "area": "Newham",
+  "brand": "Newham Energy Certificates",
+  "layout": "bold",
+  "look": "brick/Sora/line/line",
+  "live": false
+ },
+ {
+  "domain": "newhamgassafety.co.uk",
+  "service": "gas",
+  "area": "Newham",
+  "brand": "Newham Gas Safety",
+  "layout": "classic",
+  "look": "teal/Urbanist/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrredbridge.co.uk",
+  "service": "eicr",
+  "area": "Redbridge",
+  "brand": "Redbridge EICR Testing",
+  "layout": "bold",
+  "look": "forest/Merriweather/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "redbridgeepc.co.uk",
+  "service": "epc",
+  "area": "Redbridge",
+  "brand": "Redbridge EPC Certificates",
+  "layout": "classic",
+  "look": "harbour/Bitter/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "redbridgegassafety.co.uk",
+  "service": "gas",
+  "area": "Redbridge",
+  "brand": "Redbridge Gas Safety",
+  "layout": "bold",
+  "look": "ink/Lora/line/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrrichmond.co.uk",
+  "service": "eicr",
+  "area": "Richmond upon Thames",
+  "brand": "Richmond EICR Service",
+  "layout": "classic",
+  "look": "berry/Lora/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "epcrichmond.co.uk",
+  "service": "epc",
+  "area": "Richmond upon Thames",
+  "brand": "Richmond EPC Service",
+  "layout": "bold",
+  "look": "plum/Plus Jakarta Sans/line/line",
+  "live": false
+ },
+ {
+  "domain": "richmondgassafety.co.uk",
+  "service": "gas",
+  "area": "Richmond upon Thames",
+  "brand": "Richmond Gas Safety",
+  "layout": "bold",
+  "look": "ocean/Sora/dark/line",
+  "live": false
+ },
+ {
+  "domain": "eicrsouthwark.co.uk",
+  "service": "eicr",
+  "area": "Southwark",
+  "brand": "Southwark EICR Service",
+  "layout": "bold",
+  "look": "forest/Bitter/dark/line",
+  "live": false
+ },
+ {
+  "domain": "southwarkepc.co.uk",
+  "service": "epc",
+  "area": "Southwark",
+  "brand": "Southwark Energy Certificates",
+  "layout": "bold",
+  "look": "teal/Archivo/centred/line",
+  "live": false
+ },
+ {
+  "domain": "southwarkgassafety.co.uk",
+  "service": "gas",
+  "area": "Southwark",
+  "brand": "Southwark Gas Safety",
+  "layout": "classic",
+  "look": "cobalt/Fraunces/line/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrsutton.co.uk",
+  "service": "eicr",
+  "area": "Sutton",
+  "brand": "Sutton EICR Service",
+  "layout": "bold",
+  "look": "berry/Merriweather/line/fill",
+  "live": false
+ },
+ {
+  "domain": "epccertificatesutton.co.uk",
+  "service": "epc",
+  "area": "Sutton",
+  "brand": "Sutton Energy Certificates",
+  "layout": "classic",
+  "look": "wine/Plus Jakarta Sans/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "suttongassafety.co.uk",
+  "service": "gas",
+  "area": "Sutton",
+  "brand": "Sutton Gas Safety",
+  "layout": "bold",
+  "look": "olive/DM Serif Display/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrcityoflondon.co.uk",
+  "service": "eicr",
+  "area": "the City of London",
+  "brand": "City of London EICR",
+  "layout": "bold",
+  "look": "moss/Playfair Display/dark/line",
+  "live": false
+ },
+ {
+  "domain": "epccityoflondon.co.uk",
+  "service": "epc",
+  "area": "the City of London",
+  "brand": "City of London Energy Certificates",
+  "layout": "classic",
+  "look": "berry/DM Serif Display/line/shadow",
+  "live": false
+ },
+ {
+  "domain": "cityoflondongassafety.co.uk",
+  "service": "gas",
+  "area": "the City of London",
+  "brand": "City of London Gas Safety",
+  "layout": "bold",
+  "look": "rust/Archivo/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrtowerhamlets.co.uk",
+  "service": "eicr",
+  "area": "Tower Hamlets",
+  "brand": "Tower Hamlets EICR Service",
+  "layout": "bold",
+  "look": "forest/Archivo/line/line",
+  "live": false
+ },
+ {
+  "domain": "towerhamletsepc.co.uk",
+  "service": "epc",
+  "area": "Tower Hamlets",
+  "brand": "Tower Hamlets EPC Surveys",
+  "layout": "bold",
+  "look": "pine/Sora/centred/shadow",
+  "live": false
+ },
+ {
+  "domain": "towerhamletsgassafety.co.uk",
+  "service": "gas",
+  "area": "Tower Hamlets",
+  "brand": "Tower Hamlets Gas Safety",
+  "layout": "classic",
+  "look": "spruce/DM Serif Display/dark/fill",
+  "live": false
+ },
+ {
+  "domain": "eicrwalthamforest.co.uk",
+  "service": "eicr",
+  "area": "Waltham Forest",
+  "brand": "Waltham Forest EICR",
+  "layout": "classic",
+  "look": "berry/Fraunces/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "epccertificatewalthamforest.co.uk",
+  "service": "epc",
+  "area": "Waltham Forest",
+  "brand": "Waltham Forest Energy Certificates",
+  "layout": "bold",
+  "look": "ink/Plus Jakarta Sans/centred/fill",
+  "live": false
+ },
+ {
+  "domain": "walthamforestgassafety.co.uk",
+  "service": "gas",
+  "area": "Waltham Forest",
+  "brand": "Waltham Forest Gas Safety",
+  "layout": "bold",
+  "look": "charcoal/Lora/tint/line",
+  "live": false
+ },
+ {
+  "domain": "eicrwandsworth.co.uk",
+  "service": "eicr",
+  "area": "Wandsworth",
+  "brand": "Wandsworth EICR Testing",
+  "layout": "bold",
+  "look": "brick/Libre Franklin/centred/line",
+  "live": false
+ },
+ {
+  "domain": "epcwandsworth.co.uk",
+  "service": "epc",
+  "area": "Wandsworth",
+  "brand": "Wandsworth EPC Service",
+  "layout": "classic",
+  "look": "charcoal/Space Grotesk/tint/fill",
+  "live": false
+ },
+ {
+  "domain": "wandsworthgassafety.co.uk",
+  "service": "gas",
+  "area": "Wandsworth",
+  "brand": "Wandsworth Gas Safety Checks",
+  "layout": "classic",
+  "look": "mahogany/Lexend/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "eicrwestminster.co.uk",
+  "service": "eicr",
+  "area": "Westminster",
+  "brand": "Westminster EICR Reports",
+  "layout": "bold",
+  "look": "navy/Merriweather/tint/shadow",
+  "live": false
+ },
+ {
+  "domain": "epcwestminster.co.uk",
+  "service": "epc",
+  "area": "Westminster",
+  "brand": "Westminster EPC Surveys",
+  "layout": "classic",
+  "look": "plum/Manrope/dark/shadow",
+  "live": false
+ },
+ {
+  "domain": "westminstergassafety.co.uk",
+  "service": "gas",
+  "area": "Westminster",
+  "brand": "Westminster Gas Safety",
+  "layout": "bold",
+  "look": "forest/Space Grotesk/line/line",
+  "live": false
+ }
+]

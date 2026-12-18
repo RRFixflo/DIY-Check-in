@@ -624,8 +624,10 @@ try {
     maker: path.join(__dirname, 'social-make'), fonts: path.join(__dirname, 'fonts') });
   void tiamTick;
 } catch (e) { console.error('tiam poster failed to start:', e.message); }
+// Previews of the landlord certificate microsites, owner only (microsites.js).
+require('./microsites')(app, { isOwner: reports.isOwner });
 require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin',
-  feeds: { diy: process.env.DIY_FEED || 'http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/hq' }, links: [{ href: '/hq/tiam', label: 'Tiam Instagram' }, { href: '/admin', label: 'DIY admin' }] });
+  feeds: { diy: process.env.DIY_FEED || 'http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/hq' }, links: [{ href: '/hq/tiam', label: 'Tiam Instagram' }, { href: '/admin/microsites', label: 'Microsites' }, { href: '/admin', label: 'DIY admin' }] });
 
 // Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
 // hour, ntfy) with the report's address, the screen they're on, what's left and a link to their backup on /admin.
