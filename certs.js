@@ -276,7 +276,7 @@ ${boroughIndex()}`;
     console.log('certificate booking: ' + booking.id + ' ' + items.map(i => i.id).join('+') + (source ? ' via ' + source : ''));
     if (ctx.track) ctx.track(req, 'certificate_booking', booking.total, source ? 'microsite' : undefined);
     try { require('./analytics').lead(source ? null : req, 'booking', booking.origin); } catch (e) {}
-    notify({ title: 'New certificate booking: ' + items.map(i => i.id === 'gas' ? 'Gas Safety' : i.id === 'epc' ? 'EPC' : 'EICR').join(' + ') + (source ? ' (' + source + ')' : ''), message: [m.address + ', ' + m.postcode, m.name + ' · ' + m.phone, money(booking.total) + (m.when ? ' · ' + m.when : '')].join('\n'), tags: ['calendar'], click: PUBLIC_BASE ? PUBLIC_BASE + '/admin#bookings' : '' });
+    notify({ title: 'New certificate booking: ' + items.map(i => i.id === 'gas' ? 'Gas Safety' : i.id === 'epc' ? 'EPC' : 'EICR').join(' + ') + (source ? ' (' + source + ')' : ''), message: [m.address + ', ' + m.postcode, m.name + ' · ' + m.phone, money(booking.total) + (m.when ? ' · ' + m.when : '')].join('\n'), tags: ['calendar'], email: true, click: PUBLIC_BASE ? PUBLIC_BASE + '/admin#bookings' : '' });
     return { booking };
   }
 

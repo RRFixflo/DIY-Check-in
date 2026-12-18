@@ -134,7 +134,7 @@ ${FAQS.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></d
     d.list.push(rec); write(d);
     console.log('inventory company enquiry: ' + e.company + (e.clerks ? ', ' + e.clerks + ' clerks' : ''));
     try { require('./analytics').lead(req, 'clerk', rec.origin); } catch (x) {}
-    if (ctx.notify) ctx.notify({ title: 'Inventory company enquiry: ' + e.company, message: [e.name + ' · ' + e.company, e.email + (e.phone ? ' · ' + e.phone : ''), (e.clerks ? e.clerks + ' clerks' : '') + (e.clerks && e.volume ? ' · ' : '') + (e.volume ? e.volume + ' reports a month' : ''), e.message.slice(0, 200)].filter(Boolean).join('\n'), tags: ['office'],
+    if (ctx.notify) ctx.notify({ title: 'Inventory company enquiry: ' + e.company, message: [e.name + ' · ' + e.company, e.email + (e.phone ? ' · ' + e.phone : ''), (e.clerks ? e.clerks + ' clerks' : '') + (e.clerks && e.volume ? ' · ' : '') + (e.volume ? e.volume + ' reports a month' : ''), e.message.slice(0, 200)].filter(Boolean).join('\n'), tags: ['office'], email: true,
       click: ctx.PUBLIC_BASE ? ctx.PUBLIC_BASE.replace(/\/+$/, '') + '/admin#clerkleads' : '' });
     res.redirect(303, PATH + '?sent=1#talk');
   });
