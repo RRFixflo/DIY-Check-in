@@ -188,10 +188,10 @@ if(b)b.textContent='Pay £'+P[r.value].toLocaleString('en-GB')+' for '+r.value+'
     const rows = list.slice(0, 200).map(r => `<li><div style="flex:1;min-width:0"><strong>${esc(r.company || r.name)}</strong>${r.company ? ' · ' + esc(r.name) : ''} ${(!seen || r.at > seen) ? '<span class="pill sent">New</span>' : ''} <span class="pill">${esc(ST[r.status] || 'New')}</span>
       <div class="sub">${esc(when(r.at))} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>${r.phone ? ' · <a href="tel:' + esc(r.phone.replace(/[^\d+]/g, '')) + '">' + esc(r.phone) + '</a>' : ''}${r.properties ? ' · ' + esc(r.properties) + ' properties' : ''}${r.volume ? ' · ' + esc(r.volume) + ' reports a year' : ''}</div>
       ${r.message ? '<div class="sub" style="white-space:pre-wrap;margin-top:4px">' + esc(r.message) + '</div>' : ''}${require('./origin').html(r.origin, esc)}
-      <form method="post" action="/admin/agent-enquiries/${esc(r.id)}" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${Object.keys(ST).filter(k => k !== r.status).map(k => `<button class="btn" name="status" value="${k}">${esc(ST[k])}</button>`).join('')}<button class="btn danger" name="status" value="delete" onclick="return confirm('Delete this enquiry?')">Delete</button></form></div></li>`).join('');
+      <form method="post" action="/admin/agent-enquiries/${esc(r.id)}" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${Object.keys(ST).filter(k => k !== r.status).map(k => `<button class="btn" name="status" value="${k}">${esc(ST[k])}</button>`).join('')}<button class="btn danger" name="status" value="delete" onclick="return confirm('Delete this enquiry?')">Delete</button></form><div class="rdraft" data-rkind="agent" data-rid="${esc(r.id)}"></div></div></li>`).join('');
     return `<details class="codes" id="agentleads"${fresh ? ' open' : ''}><summary>🏢 Agent &amp; landlord enquiries <span class="sub" style="display:inline">— ${list.length ? list.length + (fresh ? ' · ' + fresh + ' new' : '') : 'none yet'}</span></summary>
 <p class="sub" style="margin-top:12px">From <a href="/agents" target="_blank" rel="noopener">/agents</a>. Packs bought online appear under Tenant links (with how many reports are left) and Report purchases.</p>
-${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
+${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=1"></script>' : ''}</details>`;
   });
 
   return { paths: ['/agents'] };

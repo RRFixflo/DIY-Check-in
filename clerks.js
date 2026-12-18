@@ -156,10 +156,10 @@ ${FAQS.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></d
     const rows = list.slice(0, 200).map(r => `<li><div style="flex:1;min-width:0"><strong>${esc(r.company)}</strong> · ${esc(r.name)} ${(!seen || r.at > seen) ? '<span class="pill sent">New</span>' : ''} <span class="pill">${esc(ST[r.status] || r.status)}</span>
       <div class="sub">${esc(when(r.at))} · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>${r.phone ? ' · <a href="tel:' + esc(r.phone.replace(/[^\d+]/g, '')) + '">' + esc(r.phone) + '</a>' : ''}${r.clerks ? ' · ' + esc(r.clerks) + ' clerks' : ''}${r.volume ? ' · ' + esc(r.volume) + ' reports a month' : ''}</div>
       ${r.message ? '<div class="sub" style="white-space:pre-wrap;margin-top:4px">' + esc(r.message) + '</div>' : ''}${require('./origin').html(r.origin, esc)}
-      <form method="post" action="/admin/clerk-enquiries/${esc(r.id)}" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${Object.keys(ST).filter(k => k !== r.status).map(k => `<button class="btn" name="status" value="${k}">${esc(ST[k])}</button>`).join('')}<button class="btn" name="status" value="delete" onclick="return confirm('Delete this enquiry?')">Delete</button></form></div></li>`).join('');
+      <form method="post" action="/admin/clerk-enquiries/${esc(r.id)}" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${Object.keys(ST).filter(k => k !== r.status).map(k => `<button class="btn" name="status" value="${k}">${esc(ST[k])}</button>`).join('')}<button class="btn" name="status" value="delete" onclick="return confirm('Delete this enquiry?')">Delete</button></form><div class="rdraft" data-rkind="clerk" data-rid="${esc(r.id)}"></div></div></li>`).join('');
     return `<details class="codes" id="clerkleads"${fresh ? ' open' : ''}><summary>🧾 Inventory company enquiries <span class="sub" style="display:inline">— ${list.length ? list.length + (fresh ? ' · ' + fresh + ' new' : '') : 'none yet'}</span></summary>
 <p class="sub" style="margin-top:12px">From <a href="${PATH}" target="_blank" rel="noopener">${PATH}</a>: inventory companies asking about the branded app for a monthly fee. For a trial, make them a Tenant link under Access &amp; links.</p>
-${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
+${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=1"></script>' : ''}</details>`;
   });
 
   return { paths: [PATH] };

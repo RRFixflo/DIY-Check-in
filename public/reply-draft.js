@@ -1,0 +1,105 @@
+/* Admin: auto-drafted, editable replies to enquiries that learn from edits.
+   Each enquiry card carries <div class="rdraft" data-rkind data-rid>. This wires a
+   "Prepare a reply" button that asks the server to draft a reply (from our own facts),
+   lets the owner edit it, and sends it. Self-contained, no dependencies. */
+(function () {
+  if (window.__rdraftInit) return;
+  window.__rdraftInit = true;
+
+  function el(tag, css, text) {
+    var e = document.createElement(tag);
+    if (css) e.style.cssText = css;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function wire(node) {
+    if (node.__wired) return;
+    node.__wired = true;
+    var kind = node.getAttribute('data-rkind'), id = node.getAttribute('data-rid');
+    if (!kind || !id) return;
+
+    var btn = el('button', 'margin-top:10px', '\u2728 Prepare a reply');
+    btn.type = 'button'; btn.className = 'btn';
+    var box = el('div', 'display:none;margin-top:10px;max-width:640px');
+    node.appendChild(btn); node.appendChild(box);
+    var loaded = false, draftBody = '';
+
+    btn.addEventListener('click', function () {
+      if (box.style.display === 'none') {
+        box.style.display = 'block';
+        btn.textContent = '\u2715 Hide reply';
+        if (!loaded) load();
+      } else {
+        box.style.display = 'none';
+        btn.textContent = '\u2728 Prepare a reply';
+      }
+    });
+
+    function note(t, err) {
+      box.innerHTML = '';
+      box.appendChild(el('p', 'margin:0;color:' + (err ? '#b00020' : '#555') + ';font-size:13.5px', t));
+    }
+
+    function load() {
+      note('Preparing a reply\u2026');
+      fetch('/admin/reply-draft?kind=' + encodeURIComponent(kind) + '&id=' + encodeURIComponent(id), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { note((res.j && res.j.error) || 'Could not prepare a reply.', true); return; }
+          loaded = true; draftBody = res.j.body || ''; render(res.j);
+        })
+        .catch(function () { note('Could not reach the server. Try again.', true); });
+    }
+
+    function render(j) {
+      box.innerHTML = '';
+      if (!j.toValid) box.appendChild(el('p', 'margin:0 0 6px;color:#b00020;font-size:13.5px', 'No email address on this enquiry \u2014 add one before sending.'));
+      box.appendChild(el('div', 'font-size:13px;color:#555;margin-bottom:4px', 'To: ' + (j.to || '\u2014')));
+
+      var subj = el('input', 'width:100%;margin:0 0 6px;padding:9px 10px;border:1px solid #cbd2dd;border-radius:8px;font:inherit');
+      subj.type = 'text'; subj.value = j.subject || '';
+
+      var ta = el('textarea', 'width:100%;padding:10px;border:1px solid #cbd2dd;border-radius:8px;font:inherit;line-height:1.5;min-height:220px;resize:vertical');
+      ta.rows = 12; ta.value = j.body || '';
+
+      var row = el('div', 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center');
+      var send = el('button', '', '\u2709 Send reply'); send.type = 'button'; send.className = 'btn';
+      var regen = el('button', '', '\u21bb Redraft'); regen.type = 'button'; regen.className = 'btn ghost';
+      var status = el('span', 'font-size:13px;color:#555', '');
+      row.appendChild(send); row.appendChild(regen); row.appendChild(status);
+
+      box.appendChild(subj); box.appendChild(ta); box.appendChild(row);
+      if (!j.toValid) send.disabled = true;
+
+      regen.addEventListener('click', function () { loaded = false; load(); });
+
+      send.addEventListener('click', function () {
+        send.disabled = true; regen.disabled = true; status.textContent = 'Sending\u2026';
+        var form = new URLSearchParams();
+        form.set('kind', kind); form.set('id', id);
+        form.set('subject', subj.value); form.set('body', ta.value); form.set('draft', draftBody);
+        fetch('/admin/reply-send', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, credentials: 'same-origin', body: form.toString() })
+          .then(function (r) { return r.json().then(function (j2) { return { ok: r.ok, j: j2 }; }); })
+          .then(function (res) {
+            if (res.ok && res.j && res.j.ok) {
+              box.innerHTML = '';
+              box.appendChild(el('p', 'margin:0;color:#0a7a2f;font-size:13.5px', '\u2713 Reply sent to ' + (j.to || '') + '. Any changes you made are learned for next time.'));
+              btn.textContent = '\u2713 Replied';
+            } else {
+              send.disabled = false; regen.disabled = false;
+              status.textContent = (res.j && res.j.error) || 'Did not send.';
+            }
+          })
+          .catch(function () { send.disabled = false; regen.disabled = false; status.textContent = 'Could not reach the server.'; });
+      });
+    }
+  }
+
+  function scan() {
+    var els = document.querySelectorAll('.rdraft');
+    for (var i = 0; i < els.length; i++) wire(els[i]);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scan);
+  else scan();
+})();
