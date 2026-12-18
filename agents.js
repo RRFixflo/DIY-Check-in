@@ -166,7 +166,7 @@ if(b)b.textContent='Pay £'+P[r.value].toLocaleString('en-GB')+' for '+r.value+'
     d.list.push(rec); write(d);
     console.log('agent enquiry: ' + (e.company || e.name) + (e.volume ? ', ' + e.volume + ' reports a year' : ''));
     try { require('./analytics').lead(req, 'agent', rec.origin); } catch (x) {}
-    if (ctx.notify) ctx.notify({ title: 'Agent enquiry: ' + (e.company || e.name), message: [e.name + (e.company ? ' · ' + e.company : ''), e.email + (e.phone ? ' · ' + e.phone : ''), (e.properties ? e.properties + ' properties' : '') + (e.properties && e.volume ? ' · ' : '') + (e.volume ? e.volume + ' reports a year' : ''), e.message.slice(0, 200)].filter(Boolean).join('\n'), tags: ['office'], click: ctx.PUBLIC_BASE ? ctx.PUBLIC_BASE.replace(/\/+$/, '') + '/admin#agentleads' : '' });
+    if (ctx.notify) ctx.notify({ title: 'Agent enquiry: ' + (e.company || e.name), message: [e.name + (e.company ? ' · ' + e.company : ''), e.email + (e.phone ? ' · ' + e.phone : ''), (e.properties ? e.properties + ' properties' : '') + (e.properties && e.volume ? ' · ' : '') + (e.volume ? e.volume + ' reports a year' : ''), e.message.slice(0, 200)].filter(Boolean).join('\n'), tags: ['office'], email: true, click: ctx.PUBLIC_BASE ? ctx.PUBLIC_BASE.replace(/\/+$/, '') + '/admin#agentleads' : '' });
     res.redirect(303, '/agents?sent=1#talk');
   });
 
