@@ -160,7 +160,7 @@ ${FAQS.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></d
       <form method="post" action="/admin/clerk-enquiries/${esc(r.id)}" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${Object.keys(ST).filter(k => k !== r.status).map(k => `<button class="btn" name="status" value="${k}">${esc(ST[k])}</button>`).join('')}<button class="btn" name="status" value="delete" onclick="return confirm('Delete this enquiry?')">Delete</button></form><div class="rdraft" data-rkind="clerk" data-rid="${esc(r.id)}"></div></div></li>`).join('');
     return `<details class="codes" id="clerkleads"${fresh ? ' open' : ''}><summary>🧾 Inventory company enquiries <span class="sub" style="display:inline">— ${list.length ? list.length + (fresh ? ' · ' + fresh + ' new' : '') : 'none yet'}</span></summary>
 <p class="sub" style="margin-top:12px">From <a href="${PATH}" target="_blank" rel="noopener">${PATH}</a>: inventory companies asking about the branded app for a monthly fee. For a trial, make them a Tenant link under Access &amp; links.</p>
-${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=2"></script>' : ''}</details>`;
+${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=3"></script>' : ''}</details>`;
   });
 
   return { paths: [PATH] };

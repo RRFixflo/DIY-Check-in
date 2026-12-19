@@ -72,6 +72,33 @@
       box.appendChild(subj); box.appendChild(ta); box.appendChild(row);
       if (!j.toValid) send.disabled = true;
 
+      // Card-payment link: insert a "Pay £X by card" line into the reply.
+      var payWrap = el('div', 'margin-top:8px');
+      var payBtn = el('button', '', '\uD83D\uDCB3 Add a card-payment link'); payBtn.type = 'button'; payBtn.className = 'btn ghost';
+      payWrap.appendChild(payBtn); box.appendChild(payWrap);
+      payBtn.addEventListener('click', function () {
+        if (payWrap.__open) return; payWrap.__open = true;
+        payWrap.innerHTML = '';
+        var lab = el('span', 'font-size:14px;color:#555;margin-right:4px', '\u00A3');
+        var amt = el('input', 'width:92px;padding:7px 9px;border:1px solid #cbd2dd;border-radius:8px;font:inherit'); amt.type = 'text'; amt.setAttribute('inputmode', 'decimal');
+        amt.value = j.payAmount ? Number(j.payAmount).toFixed(2).replace(/\.00$/, '') : '';
+        var ins = el('button', 'margin-left:6px', 'Insert pay button'); ins.type = 'button'; ins.className = 'btn';
+        var pst = el('span', 'font-size:13px;color:#555;margin-left:8px', '');
+        payWrap.appendChild(lab); payWrap.appendChild(amt); payWrap.appendChild(ins); payWrap.appendChild(pst);
+        amt.focus();
+        ins.addEventListener('click', function () {
+          ins.disabled = true; pst.textContent = 'Creating\u2026';
+          var f = new URLSearchParams(); f.set('kind', kind); f.set('id', id); f.set('amount', amt.value);
+          fetch('/admin/reply-pay-link', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, credentials: 'same-origin', body: f.toString() })
+            .then(function (r) { return r.json().then(function (jj) { return { ok: r.ok, j: jj }; }); })
+            .then(function (res) {
+              if (res.ok && res.j && res.j.line) { ta.value = ta.value.replace(/\s+$/, '') + '\n\n' + res.j.line + '\n'; pst.textContent = '\u2713 Added ' + res.j.amount + ' pay link to the reply'; ins.disabled = false; }
+              else { ins.disabled = false; pst.textContent = (res.j && res.j.error) || 'Could not create the link.'; }
+            })
+            .catch(function () { ins.disabled = false; pst.textContent = 'Could not reach the server.'; });
+        });
+      });
+
       regen.addEventListener('click', function () { loaded = false; load(); });
 
       send.addEventListener('click', function () {
