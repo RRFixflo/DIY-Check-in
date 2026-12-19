@@ -53,7 +53,20 @@
     updateBtn();
   }
 
-  function init() { restore(); addControl(); }
+  // Make each block's heading an obvious tap-to-open/close control: a chevron that
+  // points right when collapsed and down when open (native <details> does the toggling).
+  function injectStyle() {
+    if (document.getElementById('tabCss')) return;
+    var s = document.createElement('style');
+    s.id = 'tabCss';
+    s.textContent = 'details.codes>summary{cursor:pointer;list-style:none;position:relative;padding-right:30px}'
+      + 'details.codes>summary::-webkit-details-marker{display:none}'
+      + "details.codes>summary::after{content:'\\25B8';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#8A95A8;font-size:15px;line-height:1}"
+      + "details.codes[open]>summary::after{content:'\\25BE'}";
+    document.head.appendChild(s);
+  }
+
+  function init() { injectStyle(); restore(); addControl(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
