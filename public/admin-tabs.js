@@ -59,7 +59,7 @@
     if (document.getElementById('tabCss')) return;
     var s = document.createElement('style');
     s.id = 'tabCss';
-    s.textContent = 'details.codes>summary{cursor:pointer;list-style:none;position:relative;padding-right:30px}'
+    s.textContent = 'details.codes>summary{cursor:pointer;pointer-events:auto;list-style:none;position:relative;padding-right:30px}'
       + 'details.codes>summary::-webkit-details-marker{display:none}'
       + "details.codes>summary::after{content:'\\25B8';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#8A95A8;font-size:15px;line-height:1}"
       + "details.codes[open]>summary::after{content:'\\25BE'}";
