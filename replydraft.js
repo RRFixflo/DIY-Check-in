@@ -102,7 +102,13 @@ module.exports.mount = function mount(app, ctx) {
       rec.message ? 'Their message: "' + clip(rec.message, 800) + '".' : ''
     ].filter(Boolean));
     return [
-      'This is a message sent through the DIY Inventory website contact form. Reply helpfully and concisely.',
+      'This is a message sent through the DIY Inventory website contact form. Reply helpfully and concisely, answering their actual question.',
+      'DIY Inventory is a phone app for property inventories, check-ins, check-outs and inspections; £29.99 per completed report, no subscription, no VAT.',
+      'A finished report is downloaded at https://diyinventory.co.uk/my-report — the person enters the email they used and is sent a link to every paid report for that address.',
+      'A purchased report link looks like https://diyinventory.co.uk/?access=RPT-… and is on the confirmation page and in the receipt email from the purchase; it is the access to that one report.',
+      'Buying a one-off report is not a landlord account and has no username or password; free landlord accounts are separate, at https://diyinventory.co.uk/account.',
+      'A report is only produced once the tenant has finished the whole walk-round; until then there is nothing to download.',
+      'If they still cannot find it, offer to look it up and send their report link directly, and invite them to reply.',
       rec.topic ? 'Topic: ' + clip(rec.topic, 80) + '.' : '',
       rec.message ? 'Their message: "' + clip(rec.message, 900) + '".' : ''
     ].filter(Boolean);
