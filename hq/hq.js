@@ -147,7 +147,19 @@ function normalise(p, j) {
     instagram: ig ? { at: str(ig.at, 30), text: str(ig.text, 140), url: /^https:\/\//i.test(String(ig.url || '')) ? String(ig.url).slice(0, 300) : null } : null,
     waiting: j.waiting ? { label: str(j.waiting.label, 40) || 'Waiting', count: num(j.waiting.count), url: safeUrl(j.waiting.url, p) } : null,
     todo: todo,
+    search: cleanSearch(j.search),
     updated: j.updated || new Date().toISOString()
+  };
+}
+// A project's own search figures (Residential Realtors reads Search Console and Bing itself): counts only.
+function cleanSearch(x) {
+  if (!x || typeof x !== 'object') return null;
+  const g = x.google, b = x.bing, n = v => (v == null || v === '' || !isFinite(+v)) ? null : +v;
+  const pr = y => y ? { clicks: n(y.clicks), impr: n(y.impr), pos: n(y.pos) } : null;
+  return {
+    google: g && g.on ? { on: true, clicks: n(g.clicks), impr: n(g.impr), pos: n(g.pos), prev: pr(g.prev), close: n(g.close), page1: n(g.page1), terms: n(g.terms),
+      top: (Array.isArray(g.top) ? g.top : []).slice(0, 6).map(t => ({ q: str(t.q, 80), pos: n(t.pos), clicks: n(t.clicks), impr: n(t.impr), was: n(t.was) })) } : null,
+    bing: b && b.on ? { on: true, clicks: n(b.clicks), impr: n(b.impr), pos: n(b.pos) } : null
   };
 }
 function safeUrl(u, p) {
@@ -202,6 +214,12 @@ async function fetchTiam() {
   return card;
 }
 
+/* ---- search & AI rankings (ranks.js) ------------------------------------- */
+const ranks = require('./ranks')({ dataDir: opts.dataDir, ai: opts.ai, notify: opts.notify });
+const feedSearch = function () { return snapshot().then(function (d) { const m = {}; (d.rows || []).forEach(function (x) { if (x.search) m[x.key] = x.search; }); return m; }).catch(function () { return {}; }); };
+ranks.schedule(PROJECTS, feedSearch);
+function sameOrigin(req) { const o = req.get('origin') || req.get('referer') || ''; try { return new URL(o).host === req.get('host'); } catch (e) { return false; } }
+
 /* ---- routes --------------------------------------------------------------- */
 r.get('/healthz', function (req, res) { res.json({ ok: true }); });
 r.get('/health', function (req, res) { res.json({ ok: true }); });
@@ -230,6 +248,17 @@ r.get('/api/data', async function (req, res) {
   if (!signedIn(req)) return res.status(401).json({ ok: false, error: 'sign in' });
   try { res.json(Object.assign({ ok: true }, await snapshot())); }
   catch (e) { res.status(500).json({ ok: false, error: 'refresh failed' }); }
+});
+
+r.get('/api/ranks', function (req, res) {
+  if (!signedIn(req)) return res.status(401).json({ ok: false, error: 'sign in' });
+  res.json(Object.assign({ ok: true, projects: PROJECTS.map(function (p) { return { key: p.key, name: p.name }; }) }, ranks.latest()));
+});
+r.post('/api/ranks/run', function (req, res) {
+  if (!signedIn(req)) return res.status(401).json({ ok: false, error: 'sign in' });
+  if (!sameOrigin(req)) return res.status(403).json({ ok: false, error: 'origin' });
+  feedSearch().then(function (f) { ranks.start(PROJECTS, f); });
+  res.json({ ok: true, running: true });
 });
 
 r.get('/', function (req, res) {
@@ -265,6 +294,7 @@ function dashHtml() {
   return '<header class="top"><div class="brand"><span class="dot"></span> Command Centre</div>' +
     '<div class="actions">' + (opts.links || []).map(function (l) { return '<a class="hl" href="' + esc(l.href) + '">' + esc(l.label) + '</a>'; }).join('') + '<button id="refresh" title="Refresh">↻</button>' + (opts.isOwner ? '' : '<form method="post" action="' + B + '/logout" style="display:inline"><button class="ghost">Sign out</button></form>') + '</div></header>' +
     '<main id="app"><div class="loading">Loading your projects…</div></main>' +
+    '<section id="rk" class="rk"></section>' +
     '<footer id="foot"></footer><script>var BASE=' + JSON.stringify(B) + ';' + JS + '</script>';
 }
 
@@ -299,6 +329,19 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .allgood{color:var(--good);font-size:14px}.note{color:var(--mut);font-size:13px}.note.bad{color:var(--bad)}
 .links{display:flex;gap:14px;margin-top:2px;font-size:14px;flex-wrap:wrap}
 .card.tiam{border-color:#5a4632}.card.tiam h2 .tag{color:#d9a066}
+.rk{max-width:1100px;margin:6px auto 0;padding:0 16px}
+.rk-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.rk-h h2{margin:0;font-size:19px}.rk-h .sub{color:var(--mut);font-size:13px}
+.rk-h button{background:var(--pill);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
+.rk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rk-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.rk-c h3{margin:0 0 10px;font-size:16px}.rk-c h4{margin:14px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px;font-weight:600}
+.rk-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rk-k{background:var(--pill);border-radius:12px;padding:9px 10px;min-width:0}
+.rk-k .n{font-size:20px;font-weight:700;line-height:1.15}.rk-k .l{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.3px}.up{color:var(--good);font-size:12px;font-weight:600}.dn{color:var(--bad);font-size:12px;font-weight:600}
+.rk-row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)}.rk-row:last-child{border-bottom:0}.rk-row .q{min-width:0;overflow-wrap:anywhere}.rk-row .p{flex:0 0 auto;color:var(--mut);white-space:nowrap}
+.rk-ai{display:flex;gap:7px;flex-wrap:wrap}.rk-chip{background:var(--pill);border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:13px}.rk-chip.good{border-color:var(--good);color:var(--good)}.rk-chip.bad{border-color:var(--bad);color:var(--bad)}
+.rk-riv{font-size:14px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.rk-riv:last-child{border-bottom:0}.rk-riv b{color:var(--warn)}
+.rk-note{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+@media(max-width:640px){.rk-row{flex-direction:column;gap:1px}.rk-row .p{white-space:normal}.rk-grid{grid-template-columns:1fr}.rk-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.rk-k .n{font-size:17px}}
 #foot{max-width:1100px;margin:16px auto 0;padding:0 16px;color:var(--mut);font-size:12px;text-align:center}
 @media(max-width:860px){.totals{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:640px){.totals{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.box{margin:8vh auto}}
@@ -348,6 +391,37 @@ document.getElementById("foot").textContent="Updated "+new Date(d.at).toLocaleTi
 }
 function load(){fetch(BASE+"/api/data",{headers:{"Accept":"application/json"}}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d)app.innerHTML='<div class="loading">Couldn\\'t refresh. <a href="#" onclick="load();return false">Try again</a></div>';}).catch(function(){app.innerHTML='<div class="loading">Offline — will retry.</div>';});}
 document.getElementById("refresh").onclick=function(){load();};
+var rkEl=document.getElementById("rk"),rkPoll=null;
+function arrow(now,was,lowerBetter){if(now==null||was==null||now===was)return "";var better=lowerBetter?now<was:now>was,d=Math.abs(Math.round((now-was)*10)/10);return ' <span class="'+(better?"up":"dn")+'">'+(better?"▲":"▼")+' '+d+'</span>';}
+function rkCard(key,name,p,b){
+if(!p)return '<div class="rk-c"><h3>'+esc(name)+'</h3><div class="rk-note">Not checked yet.</div></div>';
+var h='<div class="rk-c"><h3>'+esc(name)+'</h3>',g=p.google||{},gb=(b&&b.google)||{};
+h+='<h4>🔍 Google — last 28 days</h4>';
+if(g.on){var pv=g.prev||{};h+='<div class="rk-kpi"><div class="rk-k"><div class="n">'+(g.pos==null?'—':g.pos)+arrow(g.pos,pv.pos,true)+'</div><div class="l">Avg position</div></div><div class="rk-k"><div class="n">'+(g.clicks||0)+arrow(g.clicks,pv.clicks,false)+'</div><div class="l">Clicks</div></div><div class="rk-k"><div class="n">'+(g.impr||0)+'</div><div class="l">Times shown</div></div></div>';
+h+='<div class="rk-note" style="margin-top:6px">'+(g.page1||0)+' searches on page 1 · '+(g.close||0)+' close to the top (positions 4–20)</div>';
+(g.top||[]).forEach(function(t){h+='<div class="rk-row"><span class="q">'+esc(t.q)+'</span><span class="p">#'+t.pos+(t.was!=null?arrow(t.pos,t.was,true):'')+' · '+(t.clicks||0)+' clicks</span></div>';});}
+else h+='<div class="rk-note">'+esc(g.why||'Not connected')+'</div>';
+if(p.bing&&p.bing.on)h+='<h4>Bing</h4><div class="rk-note">'+(p.bing.clicks||0)+' clicks · shown '+(p.bing.impr||0)+' times'+(p.bing.pos?' · avg position '+p.bing.pos:'')+'</div>';
+h+='<h4>🤖 AI assistants — do they recommend us?</h4>';
+var ai=p.ai||{},ks=Object.keys(ai);
+if(ks.length){h+='<div class="rk-ai">'+ks.map(function(k){var a=ai[k],was=b&&b.ai&&b.ai[k]?b.ai[k].score:null;if(a.score==null)return '<span class="rk-chip">'+esc(a.name)+': couldn’t check</span>';return '<span class="rk-chip '+(a.score>0?'good':'bad')+'">'+esc(a.name)+': '+a.yes+' of '+a.asked+arrow(a.score,was,false)+'</span>';}).join('')+'</div>';
+var named={};ks.forEach(function(k){(ai[k].named||[]).forEach(function(n){named[n]=(named[n]||0)+1;});});var nl=Object.keys(named).sort(function(a,b){return named[b]-named[a];}).slice(0,6);
+if(nl.length)h+='<div class="rk-note" style="margin-top:6px">They point people to: '+nl.map(esc).join(', ')+'</div>';}
+else h+='<div class="rk-note">No AI assistants connected.</div>';
+h+='<h4>🏁 Competitors showing above us</h4>';var rv=p.rivals||{};
+if(rv.error||rv.why)h+='<div class="rk-note">'+esc(rv.error||rv.why)+'</div>';
+(rv.rivals||[]).forEach(function(x){h+='<div class="rk-riv"><b>'+esc(x.site)+'</b> — '+esc(x.doing)+'</div>';});
+(rv.terms||[]).forEach(function(t){h+='<div class="rk-row"><span class="q">'+esc(t.term)+'</span><span class="p">'+(t.ours?'we’re #'+t.ours:'not in top 5')+(t.top&&t.top[0]?' · #1 '+esc(t.top[0]):'')+'</span></div>';});
+return h+'</div>';}
+function rkDraw(d){var now=d.now,b=d.before;
+var when=now?new Date(now.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'not yet';
+var h='<div class="rk-h"><div><h2>📈 Search &amp; AI rankings</h2><div class="sub">Checked '+esc(when)+' · checked again every Monday'+(d.running?' · <b>checking now — takes a few minutes</b>':'')+'</div></div><button id="rkRun"'+(d.running?' disabled':'')+'>'+(d.running?'Checking…':'↻ Check now')+'</button></div>';
+h+='<div class="rk-grid">'+(d.projects||[]).map(function(p){return rkCard(p.key,p.name,now&&now.projects[p.key],b&&b.projects[p.key]);}).join('')+'</div>';
+h+='<div class="rk-note" style="margin-top:8px">Google figures come from Search Console. Competitors are from a web search for each site’s main searches — close to Google’s order, not exact. AI checks ask each assistant a few customer questions.</div>';
+rkEl.innerHTML=h;var bt=document.getElementById("rkRun");if(bt)bt.onclick=function(){bt.disabled=true;bt.textContent="Checking…";fetch(BASE+"/api/ranks/run",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(){rkLoad();});};
+clearTimeout(rkPoll);if(d.running)rkPoll=setTimeout(rkLoad,20000);}
+function rkLoad(){fetch(BASE+"/api/ranks").then(function(r){return r.ok?r.json():null;}).then(function(d){if(d&&d.ok)rkDraw(d);}).catch(function(){});}
+rkLoad();
 load();setInterval(load,60000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)load();});
 `;

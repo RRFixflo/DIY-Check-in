@@ -630,7 +630,11 @@ try {
 } catch (e) { console.error('tiam poster failed to start:', e.message); }
 // Previews of the landlord certificate microsites, owner only (microsites.js).
 require('./microsites')(app, { isOwner: reports.isOwner });
-require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin',
+// Search & AI rankings and competitors for every project, weekly (hq/ranks.js): stored in REPORTS_DIR, owner's phone told.
+const hqRankModel = (process.env.HQ_RANKS_MODEL || ANTHROPIC_MODEL).trim();
+require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin', dataDir: reports.REPORTS_DIR,
+  ai: anthropic ? { client: anthropic, model: hqRankModel, extra: { ...(/^claude-(opus|sonnet|fable|haiku)-5/.test(hqRankModel) ? { output_config: { effort: 'low' } } : {}) } } : null,
+  notify: (title, message) => reports.notifyOwner({ title, message, click: (PUBLIC_BASE || '') + '/hq', email: true }),
   feeds: { diy: process.env.DIY_FEED || 'http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/hq' }, links: [{ href: '/hq/tiam', label: 'Tiam Instagram' }, { href: '/admin/microsites', label: 'Microsites' }, { href: '/admin', label: 'DIY admin' }] });
 
 // Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
