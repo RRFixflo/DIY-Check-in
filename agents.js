@@ -192,7 +192,7 @@ if(b)b.textContent='Pay £'+P[r.value].toLocaleString('en-GB')+' for '+r.value+'
       <form method="post" action="/admin/agent-enquiries/${esc(r.id)}" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${Object.keys(ST).filter(k => k !== r.status).map(k => `<button class="btn" name="status" value="${k}">${esc(ST[k])}</button>`).join('')}<button class="btn danger" name="status" value="delete" onclick="return confirm('Delete this enquiry?')">Delete</button></form><div class="rdraft" data-rkind="agent" data-rid="${esc(r.id)}"></div></div></li>`).join('');
     return `<details class="codes" id="agentleads"${fresh ? ' open' : ''}><summary>🏢 Agent &amp; landlord enquiries <span class="sub" style="display:inline">— ${list.length ? list.length + (fresh ? ' · ' + fresh + ' new' : '') : 'none yet'}</span></summary>
 <p class="sub" style="margin-top:12px">From <a href="/agents" target="_blank" rel="noopener">/agents</a>. Packs bought online appear under Tenant links (with how many reports are left) and Report purchases.</p>
-${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=1"></script>' : ''}</details>`;
+${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=2"></script>' : ''}</details>`;
   });
 
   return { paths: ['/agents'] };

@@ -96,7 +96,28 @@
     }
   }
 
+  // Contact-form messages are rendered in the admin shell (not in a module we edit), so there is no
+  // server-side placeholder. Add one client-side: each message card has a reply form posting to
+  // /admin/messages/<id>/reply — read the id from there and drop a .rdraft next to it.
+  function injectMessages() {
+    var forms = document.querySelectorAll('form[action^="/admin/messages/"][action$="/reply"]');
+    for (var i = 0; i < forms.length; i++) {
+      var f = forms[i];
+      var m = /\/admin\/messages\/([^\/]+)\/reply/.exec(f.getAttribute('action') || '');
+      if (!m) continue;
+      var host = (f.closest && f.closest('details.reply')) || f.parentNode;
+      if (!host || host.__rdMsg) continue;
+      host.__rdMsg = true;
+      var div = document.createElement('div');
+      div.className = 'rdraft';
+      div.setAttribute('data-rkind', 'message');
+      div.setAttribute('data-rid', m[1]);
+      if (host.parentNode) host.parentNode.insertBefore(div, host.nextSibling);
+    }
+  }
+
   function scan() {
+    injectMessages();
     var els = document.querySelectorAll('.rdraft');
     for (var i = 0; i < els.length; i++) wire(els[i]);
   }
