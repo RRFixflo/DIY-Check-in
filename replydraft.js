@@ -43,8 +43,17 @@ module.exports.mount = function mount(app, ctx) {
     if (kind === 'clerk') return readList('clerk-enquiries.json').find(x => x && x.id === id);
     if (kind === 'cert') return readList('bookings.json').find(x => x && x.id === id);
     if (kind === 'message') return readList('messages.json').find(x => x && x.id === id);
+    if (kind === 'inbox') {
+      if (!/^[a-f0-9]{8,40}$/.test(id)) return null;
+      try {
+        const m = JSON.parse(fs.readFileSync(path.join(DIR, 'inbox', id, 'mail.json'), 'utf8'));
+        const t = (m.replyTo && m.replyTo.address) ? m.replyTo : (m.from || {});
+        return { id: m.id, _inbox: true, name: String(t.name || (m.from && m.from.name) || ''), email: String(t.address || (m.from && m.from.address) || ''), _subject: String(m.subject || ''), _text: String(m.text || '') };
+      } catch (e) { return null; }
+    }
     return null;
   }
+  const reSubject = s => { s = String(s || '').trim(); return /^re:/i.test(s) ? s : 'Re: ' + (s || 'your email'); };
 
   // Facts only — never invented. VAT is NEVER mentioned anywhere (business rule).
   const BASE_RULES = [
@@ -79,7 +88,20 @@ module.exports.mount = function mount(app, ctx) {
     'Coordinate the date directly with whoever provides access.'
   ];
 
+  const INBOX_FACTS = [
+    'This is a real email a person has sent to DIY Inventory. Read what they actually wrote and reply to it directly — answer their questions and acknowledge anything they sent.',
+    'DIY Inventory is a phone app for property inventories, check-ins, check-outs and inspections; the tenant or clerk does the walk-round and a professional PDF is produced, made to be used as evidence.',
+    'Price: £29.99 per completed report, pay-as-you-go. No subscription and no per-login fee — a whole team can share one account. Prepaid packs (never expire): 10 for £249, 25 for £549, 50 for £999.',
+    'A finished report is downloaded at https://diyinventory.co.uk/my-report (enter the email used; a link to every paid report for that address is sent). A report is only produced once the whole walk-round is finished.',
+    'Free landlord accounts are separate, at https://diyinventory.co.uk/account. London-only certificate bookings (Gas Safety, EICR, EPC) are a separate service; if asked, say you will confirm a price and date.',
+    'Do not invent anything about their specific situation, order, or property. If you do not know, say you will check and come back to them, and invite them to reply.'
+  ];
+
   function factsFor(kind, rec) {
+    if (kind === 'inbox') return INBOX_FACTS.concat([
+      'The email subject was: "' + clip(rec._subject, 160) + '".',
+      'What they wrote: "' + clip(rec._text, 1500) + '".'
+    ].filter(Boolean));
     if (kind === 'cert') {
       const items = (rec.items || []).map(i => i.name).join(' + ');
       return CERT_FACTS.concat([
@@ -177,7 +199,8 @@ module.exports.mount = function mount(app, ctx) {
     try {
       const d = await draft(String(req.query.kind || ''), rec);
       if (!d) return res.status(502).json({ error: 'The draft could not be written. Try again.' });
-      res.json({ subject: d.subject, body: d.body, to: rec.email || '', toValid: EMAIL_RE.test(String(rec.email || '')), payAmount: String(req.query.kind || '') === 'cert' ? Number(rec.total || 0) : 0 });
+      const qk = String(req.query.kind || '');
+      res.json({ subject: qk === 'inbox' ? reSubject(rec._subject) : d.subject, body: d.body, to: rec.email || '', toValid: EMAIL_RE.test(String(rec.email || '')), payAmount: qk === 'cert' ? Number(rec.total || 0) : 0 });
     } catch (e) {
       console.error('reply draft failed', e && e.status, e && e.message);
       res.status(502).json({ error: 'The draft service had an error. Try again.' });
@@ -210,6 +233,16 @@ module.exports.mount = function mount(app, ctx) {
     console.log('enquiry reply sent to: ' + to);
     res.json({ ok: true });
     learnFrom(original, body);
+  });
+
+  // The Inbox sends its own replies (they must thread, In-Reply-To/References), so when the owner
+  // edits an inbox AI draft before sending, the page reports the edit here so it is still learned from.
+  app.post('/admin/reply-learn', express.json({ limit: '64kb' }), (req, res) => {
+    if (!isOwner(req)) return res.status(403).json({ error: 'Sign in to the admin page.' });
+    if (!sameOrigin(req)) return res.status(403).json({ error: 'Send it from the admin page.' });
+    const b = req.body || {};
+    res.json({ ok: true });
+    learnFrom(String(b.before || ''), String(b.after || ''));
   });
 
   // ---- Card-payment links: "give a button to make the proposed payment" ----
