@@ -333,6 +333,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .rk-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.rk-h h2{margin:0;font-size:19px}.rk-h .sub{color:var(--mut);font-size:13px}
 .rk-h button{background:var(--pill);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
 .rk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rk-big{font-size:17px;font-weight:700;margin:4px 0 6px}.rk-big b{color:#34d399}.rk-lead{font-size:14px;line-height:1.45;margin-bottom:10px}.rk-plan{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35);color:inherit;border-radius:10px;padding:10px 12px}.rk-ph{font-weight:700;font-size:14px;margin-bottom:6px}.rk-plan ol{margin:0;padding-left:20px}.rk-plan li{margin:0 0 8px;line-height:1.4;font-size:14px}.rk-plan li span{display:block;opacity:.75;font-size:13px}.rk-more{margin-top:12px}.rk-more summary{cursor:pointer;font-weight:600;color:#34d399;padding:6px 0}
 .rk-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
 .rk-c h3{margin:0 0 10px;font-size:16px}.rk-c h4{margin:14px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px;font-weight:600}
 .rk-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rk-k{background:var(--pill);border-radius:12px;padding:9px 10px;min-width:0}
@@ -395,7 +396,14 @@ var rkEl=document.getElementById("rk"),rkPoll=null;
 function arrow(now,was,lowerBetter){if(now==null||was==null||now===was)return "";var better=lowerBetter?now<was:now>was,d=Math.abs(Math.round((now-was)*10)/10);return ' <span class="'+(better?"up":"dn")+'">'+(better?"▲":"▼")+' '+d+'</span>';}
 function rkCard(key,name,p,b){
 if(!p)return '<div class="rk-c"><h3>'+esc(name)+'</h3><div class="rk-note">Not checked yet.</div></div>';
-var h='<div class="rk-c"><h3>'+esc(name)+'</h3>',g=p.google||{},gb=(b&&b.google)||{};
+var g=p.google||{},gb=(b&&b.google)||{},pl=p.plan||{},pg=g.on&&g.pos?Math.max(1,Math.ceil(g.pos/10)):null;
+var h='<div class="rk-c"><h3>'+esc(name)+'</h3>';
+h+='<div class="rk-big">'+(pg?(pg===1?'✅ On average you’re on <b>page 1</b> of Google':'On average you’re on <b>page '+pg+'</b> of Google'):'Google: not connected')+'</div>';
+if(pl.headline)h+='<div class="rk-lead">'+esc(pl.headline)+'</div>';
+if(pl.steps&&pl.steps.length){h+='<div class="rk-plan"><div class="rk-ph">🎯 To get onto page 1</div><ol>'+pl.steps.map(function(x){return '<li><b>'+esc(x.do)+'</b>'+(x.why?'<span>'+esc(x.why)+'</span>':'')+'</li>';}).join('')+'</ol></div>';}
+else h+='<div class="rk-note">The to-do list appears after the next check.</div>';
+var nr=(g.near||[]);if(nr.length)h+='<div class="rk-ph" style="margin-top:10px">🔜 Closest to page 1</div>'+nr.map(function(t){return '<div class="rk-row"><span class="q">'+esc(t.q)+'</span><span class="p">page '+Math.ceil(t.pos/10)+' (#'+Math.round(t.pos)+')</span></div>';}).join('');
+h+='<details class="rk-more"><summary>More detail</summary>';
 h+='<h4>🔍 Google — last 28 days</h4>';
 if(g.on){var pv=g.prev||{};h+='<div class="rk-kpi"><div class="rk-k"><div class="n">'+(g.pos==null?'—':g.pos)+arrow(g.pos,pv.pos,true)+'</div><div class="l">Avg position</div></div><div class="rk-k"><div class="n">'+(g.clicks||0)+arrow(g.clicks,pv.clicks,false)+'</div><div class="l">Clicks</div></div><div class="rk-k"><div class="n">'+(g.impr||0)+'</div><div class="l">Times shown</div></div></div>';
 h+='<div class="rk-note" style="margin-top:6px">'+(g.page1||0)+' searches on page 1 · '+(g.close||0)+' close to the top (positions 4–20)</div>';
@@ -412,7 +420,7 @@ h+='<h4>🏁 Competitors showing above us</h4>';var rv=p.rivals||{};
 if(rv.error||rv.why)h+='<div class="rk-note">'+esc(rv.error||rv.why)+'</div>';
 (rv.rivals||[]).forEach(function(x){h+='<div class="rk-riv"><b>'+esc(x.site)+'</b> — '+esc(x.doing)+'</div>';});
 (rv.terms||[]).forEach(function(t){h+='<div class="rk-row"><span class="q">'+esc(t.term)+'</span><span class="p">'+(t.ours?'we’re #'+t.ours:'not in top 5')+(t.top&&t.top[0]?' · #1 '+esc(t.top[0]):'')+'</span></div>';});
-return h+'</div>';}
+return h+'</details></div>';}
 function rkDraw(d){var now=d.now,b=d.before;
 var when=now?new Date(now.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'not yet';
 var h='<div class="rk-h"><div><h2>📈 Search &amp; AI rankings</h2><div class="sub">Checked '+esc(when)+' · checked again every Monday'+(d.running?' · <b>checking now — takes a few minutes</b>':'')+'</div></div><button id="rkRun"'+(d.running?' disabled':'')+'>'+(d.running?'Checking…':'↻ Check now')+'</button></div>';
