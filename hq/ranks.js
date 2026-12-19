@@ -177,7 +177,7 @@ module.exports = function create(o) {
       try { r.rivals = await rivals(t); } catch (e) { r.rivals = { on: true, error: e.message.slice(0, 120) }; }
       out.projects[p.key] = r;
       log(p.name + ': Google ' + (r.google.on ? 'position ' + r.google.pos + ', ' + r.google.clicks + ' clicks' : 'not connected') +
-        ' · AI ' + Object.values(r.ai).map(x => x.name + ' ' + (x.score == null ? '—' : x.score + '%')).join(', '));
+        ' · AI ' + Object.values(r.ai).map(x => x.name + ' ' + (x.score == null ? '— (' + (x.error || 'no answer') + ')' : x.score + '%')).join(', '));
     }
     const s = read(); s.runs.push(out); s.runs = s.runs.slice(-12); write(s);
     return out;
@@ -207,6 +207,10 @@ module.exports = function create(o) {
     const due = function () {
       if (/^(off|0|false|no)$/i.test(String(process.env.HQ_RANKS_AUTO || ''))) return;
       const s = read(), last = s.runs.length ? new Date(s.runs[s.runs.length - 1].at).getTime() : 0, n = londonNow();
+      // An AI engine that gave no answers on the last run (key refused, quota): try once more after a restart.
+      const lr = s.runs.length ? s.runs[s.runs.length - 1] : null;
+      const failed = lr && !lr.retried && Object.values(lr.projects || {}).some(p => Object.values(p.ai || {}).some(x => x && x.asked === 0));
+      if (failed) { lr.retried = true; write(s); feedsFn().then(f => start(projects, f)).catch(function () {}); return; }
       if (!last || (n.day === 'Mon' && n.hour >= 7 && Date.now() - last > 5 * 864e5)) feedsFn().then(f => start(projects, f)).catch(function () {});
     };
     const t0 = setTimeout(due, 10 * 60000); if (t0.unref) t0.unref();
