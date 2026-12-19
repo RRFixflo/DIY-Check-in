@@ -19,6 +19,26 @@ function mount(app, ctx){
   const KEY = (process.env.INBOX_KEY || '').trim();
   const DOMAIN = (process.env.INBOX_DOMAIN || 'diyinventory.co.uk').toLowerCase();
   const RESEND = (process.env.RESEND_API_KEY || '').trim();
+  const AI = (process.env.ANTHROPIC_API_KEY || '').trim();
+  // "✨ Prepare a reply" on an inbox email: draft a reply (same AI + learning as the enquiry replies),
+  // fill the existing threaded reply form, and report owner edits to /admin/reply-learn so they're learned.
+  const RD_SCRIPT = `<script>(function(){
+var go=document.getElementById('rdGo'); if(!go) return;
+var msg=document.getElementById('rdMsg'), form=document.querySelector('#reply form');
+var id=location.pathname.split('/').pop(), orig='';
+go.addEventListener('click',function(){
+  go.disabled=true; msg.textContent='Writing the draft…';
+  fetch('/admin/reply-draft?kind=inbox&id='+encodeURIComponent(id),{headers:{Accept:'application/json'}})
+    .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+    .then(function(x){ go.disabled=false;
+      if(!x.ok||!x.j){ msg.textContent=(x.j&&x.j.error)||'Could not draft it.'; return; }
+      if(form){ if(x.j.subject&&form.subject) form.subject.value=x.j.subject; if(x.j.body&&form.text){ form.text.value=x.j.body; orig=x.j.body; } }
+      msg.textContent='Draft ready — edit it, then Send reply.';
+    })
+    .catch(function(){ go.disabled=false; msg.textContent='Could not draft it. Try again.'; });
+});
+if(form) form.addEventListener('submit',function(){ try{ var now=form.text.value; if(orig&&orig.trim()!==now.trim()){ fetch('/admin/reply-learn',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({before:orig,after:now})}); } }catch(e){} });
+})();</script>`;
   const FROM_DEFAULT = (process.env.REPORT_FROM_EMAIL || '').trim() || 'DIY Inventory <onboarding@resend.dev>';
   const isOwner = req => ctx.isOwner(req);
   const need = (req, res, next) => isOwner(req) ? next() : res.redirect(302, '/admin');
@@ -116,14 +136,14 @@ ul.att{list-style:none;padding:0;margin:6px 0 0;display:flex;flex-wrap:wrap;gap:
 ${m.attachments.length ? '<ul class="att">' + m.attachments.map(a => `<li><a class="btn" href="${base}/a/${a.n}">📎 ${esc(a.name)} <span class="sub">${Math.max(1, Math.round(a.size / 1024))} KB</span></a></li>`).join('') + '</ul>' : ''}</div>
 <div class="card"><div class="body">${esc(m.text || '(no text)')}</div>${m.hasHtml ? `<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">Show the formatted version</summary><iframe sandbox src="${base}/html" title="Formatted email"></iframe></details>` : ''}</div>
 ${(m.replies || []).map(r => `<div class="card"><div class="sub">↩ You replied ${esc(when(r.at))} to ${esc(r.to)} from ${esc(r.from)}</div><div class="body" style="margin-top:6px">${esc(r.text)}</div></div>`).join('')}
-<div class="card" id="reply"><h2 style="font-size:17px;margin:0 0 8px">Reply</h2>${RESEND ? `<form method="post" action="${base}/reply">
+<div class="card" id="reply"><h2 style="font-size:17px;margin:0 0 8px">Reply</h2>${RESEND && AI ? '<div style="margin:0 0 10px"><button type="button" class="btn" id="rdGo">\u2728 Prepare a reply</button> <span class="sub" id="rdMsg"></span></div>' : ''}${RESEND ? `<form method="post" action="${base}/reply">
 <label>To<input name="to" type="email" required value="${esc(to.address)}"></label>
 <label>Subject<input name="subject" maxlength="250" value="${esc(/^re:/i.test(m.subject) ? m.subject : 'Re: ' + m.subject)}"></label>
 <label>Message<textarea name="text" rows="12" required maxlength="20000">Hi ${esc(String(to.name || '').split(/\s+/)[0] || 'there')},\n${esc(quoted)}</textarea></label>
 <div class="sub" style="margin-bottom:10px">Sent from ${esc(fromFor(m))}. Their reply comes back to this inbox.</div>
 <button class="btn primary">Send reply</button></form>` : '<p class="sub">Replies need RESEND_API_KEY. <a class="btn" href="mailto:' + esc(to.address) + '?subject=' + encodeURIComponent('Re: ' + m.subject) + '">Reply from my email app</a></p>'}</div>
 <form method="post" action="${base}/delete" onsubmit="return confirm('Delete this email?')"><button class="btn danger">Delete this email</button></form>
-<form method="post" action="${base}/unread" style="display:inline"><button class="btn">Mark as unread</button></form>`;
+<form method="post" action="${base}/unread" style="display:inline"><button class="btn">Mark as unread</button></form>${RESEND && AI ? RD_SCRIPT : ''}`;
     res.set('Cache-Control', 'no-store').type('html').send(page(m.subject, body));
   });
   // The formatted version, in a sandboxed frame: no scripts, no forms, no remote images (tracking pixels).
