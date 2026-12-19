@@ -88,7 +88,9 @@ module.exports = function create(o) {
       .map(x => ({ q: x.keys[0], pos: Math.round(x.position * 10) / 10, clicks: x.clicks, impr: x.impressions, was: pb[x.keys[0]] ? Math.round(pb[x.keys[0]] * 10) / 10 : null }));
     const close = now.filter(x => x.position >= 4 && x.position <= 20 && x.impressions >= 10).length;
     const page1 = now.filter(x => x.position <= 10 && x.impressions >= 5).length;
-    return { on: true, site, clicks: a.clicks, impr: a.impr, pos: a.pos, prev: b, top, close, page1, terms: now.length };
+    const near = now.filter(x => x.position > 10 && x.position <= 30 && x.impressions >= 10).sort((x, y) => y.impressions - x.impressions).slice(0, 6)
+      .map(x => ({ q: x.keys[0], pos: Math.round(x.position * 10) / 10, impr: x.impressions }));
+    return { on: true, site, clicks: a.clicks, impr: a.impr, pos: a.pos, prev: b, top, close, page1, near, terms: now.length };
   }
 
   /* ---- AI assistants ------------------------------------------------------- */
@@ -161,11 +163,35 @@ module.exports = function create(o) {
       rivals: (j.rivals || []).slice(0, 4).map(x => ({ site: clean(x.site), doing: String(x.doing || '').slice(0, 220) })).filter(x => x.site && x.site !== t.host) };
   }
 
+  /* ---- what to do to reach page 1 --------------------------------------------- */
+  async function plan(t, r) {
+    if (!o.ai) return null;
+    const g = r.google || {}, rv = r.rivals || {};
+    const facts = {
+      site: t.host,
+      google_average_position: g.on ? g.pos : null,
+      searches_on_page_1: g.on ? g.page1 : null,
+      searches_closest_to_page_1: (g.near || []).concat((g.top || []).filter(x => x.pos > 10)).slice(0, 8),
+      competitors_above_us: (rv.rivals || []).map(x => ({ site: x.site, what_they_do: x.doing })),
+      main_searches: (rv.terms || []).map(x => ({ search: x.term, our_place: x.ours, number_one: (x.top || [])[0] })),
+      ai_assistants: Object.values(r.ai || {}).map(x => ({ name: x.name, recommended_us: x.yes, asked: x.asked, they_point_to: x.named }))
+    };
+    const a = await claude('You advise a small UK business owner who is not technical. Use plain everyday English, no jargon (never say SERP, backlinks, schema, E-E-A-T, metadata or crawl). ' +
+      'Base every point only on the facts given. Never invent numbers, reviews or claims. Never suggest buying links, fake reviews or copying competitors\' text.',
+      'Facts about ' + t.host + ' (JSON):\n' + JSON.stringify(facts) + '\n\n' +
+      'Reply with JSON only: {"headline":"one plain sentence on where the site stands now","steps":[{"do":"one specific thing to do this month","why":"one short line, naming the search or competitor it helps with"}]}. ' +
+      'Give 3 to 5 steps, the ones most likely to get the site onto page 1 of Google for its main searches and recommended by AI assistants, most useful first. ' +
+      'Make each step something the owner or their team can actually do (e.g. a new page for a named search, asking customers for Google reviews, getting listed on a named site the competitors are on).', 0);
+    let j = null; try { j = JSON.parse((a.text.match(/\{[\s\S]*\}/) || [''])[0]); } catch (e) {}
+    if (!j || !Array.isArray(j.steps)) return null;
+    return { headline: String(j.headline || '').slice(0, 240), steps: j.steps.slice(0, 5).map(x => ({ do: String(x.do || '').slice(0, 220), why: String(x.why || '').slice(0, 200) })).filter(x => x.do) };
+  }
+
   /* ---- a run ---------------------------------------------------------------- */
   async function runAll(projects, feeds) {
     const sites = gkey() ? await gsites().catch(e => { log('Search Console: ' + e.message); return []; }) : [];
     if (gkey()) log('Search Console sites this account can read: ' + (sites.join(', ') || 'none'));
-    const out = { at: new Date().toISOString(), projects: {} };
+    const out = { at: new Date().toISOString(), v2: true, projects: {} };
     for (const p of projects) {
       const t = TARGETS[p.key]; if (!t) continue;
       const r = { name: p.name };
@@ -175,6 +201,7 @@ module.exports = function create(o) {
       if (fs2 && fs2.bing) r.bing = fs2.bing;
       try { r.ai = await ai(t); } catch (e) { r.ai = {}; }
       try { r.rivals = await rivals(t); } catch (e) { r.rivals = { on: true, error: e.message.slice(0, 120) }; }
+      try { r.plan = await plan(t, r); } catch (e) { r.plan = null; log(p.name + ': plan failed — ' + e.message.slice(0, 100)); }
       out.projects[p.key] = r;
       log(p.name + ': Google ' + (r.google.on ? 'position ' + r.google.pos + ', ' + r.google.clicks + ' clicks' : 'not connected') +
         ' · AI ' + Object.values(r.ai).map(x => x.name + ' ' + (x.score == null ? '— (' + (x.error || 'no answer') + ')' : x.score + '%')).join(', '));
@@ -209,7 +236,7 @@ module.exports = function create(o) {
       const s = read(), last = s.runs.length ? new Date(s.runs[s.runs.length - 1].at).getTime() : 0, n = londonNow();
       // An AI engine that gave no answers on the last run (key refused, quota): try once more after a restart.
       const lr = s.runs.length ? s.runs[s.runs.length - 1] : null;
-      const failed = lr && !lr.retried && Object.values(lr.projects || {}).some(p => Object.values(p.ai || {}).some(x => x && x.asked === 0));
+      const failed = lr && !lr.retried && (!lr.v2 || Object.values(lr.projects || {}).some(p => Object.values(p.ai || {}).some(x => x && x.asked === 0)));
       if (failed) { lr.retried = true; write(s); feedsFn().then(f => start(projects, f)).catch(function () {}); return; }
       if (!last || (n.day === 'Mon' && n.hour >= 7 && Date.now() - last > 5 * 864e5)) feedsFn().then(f => start(projects, f)).catch(function () {});
     };
