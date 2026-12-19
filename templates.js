@@ -11,6 +11,8 @@ const ROOMS = [['hallway', 'Hallway and entrance'], ['living', 'Living room'], [
 const KINDS = {
   inventory: { file: 'inventory-template', page: '/inventory-template', name: 'Inventory and check-in report', short: 'Inventory template',
     cols: ['Item', 'Description (colour, material, type)', 'Condition', 'Clean?', 'Notes / photo no.'], widths: [0.24, 0.3, 0.12, 0.09, 0.25] },
+  checkin: { file: 'check-in-report-template', page: '/check-in-report-template', name: 'Check-in report', short: 'Check-in report template',
+    cols: ['Item', 'Description (colour, material, type)', 'Condition', 'Clean?', 'Notes / photo no.'], widths: [0.24, 0.3, 0.12, 0.09, 0.25] },
   checkout: { file: 'check-out-report-template', page: '/check-out-report-template', name: 'Check-out report', short: 'Check-out report template',
     cols: ['Item', 'At check-in', 'At check-out', 'Clean?', 'Changes / damage / photo no.'], widths: [0.24, 0.16, 0.16, 0.09, 0.35] },
   inspection: { file: 'inspection-report-template', page: '/inspection-report-template', name: 'Mid-term inspection report', short: 'Inspection report template',
@@ -184,6 +186,24 @@ ${tbl(['', 'Name', 'Signature', 'Date'], [['Landlord / agent', '', '', ''], ['Te
         ${faqBlock(faqs)}${others('inspection')}</div>${vsApp}</div></section>`,
       jsonld: b => [crumbs(b, [['Home', '/'], ['Free inventory template', '/inventory-template'], ['Inspection report template', '/inspection-report-template']]), docLd(b, 'inspection', title, desc), faqLd(faqs)] });
   }
+  // "check in report template", "check-in report template", "tenant check in form".
+  {
+    const faqs = [
+      ['What is a check-in report?', 'A record made on the day the tenant moves in: the condition and cleanliness of every room and item, meter readings, keys handed over and the alarms tested, with dated photos. Both sides sign it, and it is what the check-out is compared with.'],
+      ['Is a check-in report the same as an inventory?', 'They overlap. The inventory lists what is in the property and its condition; the check-in is when the tenant goes through it, adds anything missed and both sides sign. This template covers both in one document.'],
+      ['Who should be at the check-in?', 'Ideally the tenant and the landlord or agent together, so anything either side disagrees with is noted there and then. If that is not possible, the tenant should check it within a few days and send back any changes in writing.'],
+      ['Is the check-in template free?', 'Yes, as a printable PDF and an editable Word document, with no sign-up.'],
+    ];
+    const title = 'Free check-in report template (PDF and Word)';
+    const desc = 'Free tenancy check-in report template: room by room condition, meter readings, keys handed over, alarms tested and signatures from both sides. Printable PDF or editable Word, no sign-up.';
+    pages.push({ key: 'templates', path: '/check-in-report-template', title: title + ' · DIY Inventory', og: title, desc,
+      body: head('Free download', 'Free check-in report template', 'Record the property on the day the tenant moves in: every room, the meters, the keys and the alarms, signed by both sides. Printable PDF or editable Word.', ['Inventory template', '/inventory-template']) +
+        `<section class="tight"><div class="wrap"><div class="card prose">${dl('checkin')}<p>Fill it in on move-in day, walking round with the tenant if you can. Write what each item is, its condition and how clean it is, and number your photos so they can be matched to each line later.</p>${roomList}
+        <h2>On the day</h2><ol><li>Take the meter readings first, with a photo of each meter.</li><li>Count the keys, fobs and remotes you hand over and write them down.</li><li>Press the test button on every smoke and carbon monoxide alarm and note that it worked.</li><li>Go room by room. Photograph the whole room from the doorway, then each item close up, especially any marks.</li><li>Both of you sign and date the last page and keep a copy each, with the photos.</li></ol>
+        <p>Next: the <a href="/check-out-report-template">check-out report template</a> for the end of the tenancy, and <a href="/guides/how-to-do-a-check-in-inventory">how to do a check-in inventory yourself</a>.</p>
+        ${faqBlock(faqs)}${others('checkin')}</div>${vsApp}</div></section>`,
+      jsonld: b => [crumbs(b, [['Home', '/'], ['Free inventory template', '/inventory-template'], ['Check-in report template', '/check-in-report-template']]), docLd(b, 'checkin', title, desc), faqLd(faqs)] });
+  }
   // "inventory clerk", "inventory clerk near me", "inventory clerk cost", "do I need an inventory clerk".
   {
     const faqs = [
@@ -209,7 +229,7 @@ ${tbl(['', 'Name', 'Signature', 'Date'], [['Landlord / agent', '', '', ''], ['Te
         <tr><td>Signed by</td><td>Usually just the clerk</td><td><b>Both sides</b>, the tenant from a link</td></tr></table>
         <h2>How it works</h2><ol><li>Open the app on your phone and enter the address. Each room gets its own photo checklist.</li><li>The camera steps through every item, stamps the date and time on each photo<!--AI-->, and AI suggests the condition<!--/AI-->.</li><li>Read the meters, list the keys, test the alarms.</li><li>Sign, and the PDF report is ready. Send the tenant a link to check and sign it too.</li></ol>
         <p style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn primary" href="/app">Start free</a><a class="btn ghost" href="/example-report">See an example report</a><a class="btn ghost" href="/inventory-template">Free inventory template</a></p>
-        <h2>Are you an inventory clerk?</h2><p>Run your own reports on DIY Inventory, in your own brand: your logo, colours and name on the app and every report, for one monthly fee. <a href="/inventory-companies">DIY Inventory for inventory companies</a> · <a href="/inventory-software-for-inventory-clerks">inventory software for clerks</a> · <a href="/start-an-inventory-clerk-business">starting an inventory clerk business</a>.</p>
+        <p>Not sure which is right for you? Read <a href="/guides/diy-vs-professional-inventory">DIY inventory or a professional inventory clerk?</a></p><h2>Are you an inventory clerk?</h2><p>Run your own reports on DIY Inventory, in your own brand: your logo, colours and name on the app and every report, for one monthly fee. <a href="/inventory-companies">DIY Inventory for inventory companies</a> · <a href="/inventory-software-for-inventory-clerks">inventory software for clerks</a> · <a href="/start-an-inventory-clerk-business">starting an inventory clerk business</a>.</p>
         ${faqBlock(faqs)}
         <h2>In your area</h2><p>Inventory reports in <a href="/inventory-reports/london">London</a>, <a href="/inventory-reports/manchester">Manchester</a>, <a href="/inventory-reports/birmingham">Birmingham</a>, <a href="/inventory-reports/leeds">Leeds</a>, <a href="/inventory-reports/bristol">Bristol</a> and <a href="/inventory-reports">every other area</a>.</p>
         </div></div></section>`,
