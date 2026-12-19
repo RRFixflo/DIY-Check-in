@@ -340,7 +340,7 @@ function mountAdmin(app, ctx){
       <div class="actions"><form method="post" action="/admin/bookings/${esc(b.id)}"><select name="status" onchange="this.form.submit()">${Object.entries(STATUS).map(([k, [l]]) => `<option value="${k}"${k === b.status ? ' selected' : ''}>${l}</option>`).join('')}</select></form></div><div class="rdraft" data-rkind="cert" data-rid="${esc(b.id)}" style="flex-basis:100%;width:100%"></div></li>`).join('');
     const prices = services();
     return `${open ? `<a class="news" href="#bookings" onclick="document.getElementById('bookings').open=true">📅 ${open} new certificate booking${open === 1 ? '' : 's'}</a>` : ''}<details class="codes" id="bookings"${open ? ' open' : ''}><summary>📅 Certificate bookings <span class="sub" style="display:inline">— ${list.length ? list.length + ' in total' + (open ? ', ' + open + ' new' : '') : 'none yet'}</span></summary>
-${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=2"></script>' : '<p class="sub">Bookings from the Certificates page appear here.</p>'}
+${rows ? '<ul>' + rows + '</ul><script src="/reply-draft.js?v=3"></script>' : '<p class="sub">Bookings from the Certificates page appear here.</p>'}
 <form method="post" action="/admin/cert-prices" class="newcode" style="margin-top:14px;flex-wrap:wrap">${prices.map(s => `<label class="sub" style="display:grid;gap:4px">${esc(s.name.replace('Electrical safety (EICR), ', 'EICR ').replace(' certificate (CP12)', ''))} £<input name="${s.id}" value="${s.price}" inputmode="decimal" style="max-width:110px"></label>`).join('')}<button class="btn">Save prices</button></form></details>`;
   }
   app.post('/admin/bookings/:id', requireAdmin, express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {

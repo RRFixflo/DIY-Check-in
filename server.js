@@ -476,7 +476,7 @@ require('./inbox').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: repor
 
 // Auto-drafted, editable replies to enquiries (agent/landlord, inventory-company, certificate bookings)
 // that learn from the owner's edits. Reads the enquiry files; writes only its own reply-learned/reply-sent.
-require('./replydraft').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, anthropic, ANTHROPIC_MODEL, AI_EFFORT, AI_FALLBACK });
+require('./replydraft').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, anthropic, ANTHROPIC_MODEL, AI_EFFORT, AI_FALLBACK, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE });
 // "Get my report" (/my-report): anyone types their email and is emailed the link to every paid report linked to it
 // (the email they gave in the app, the buyer's email, an agent link's email, copies sent). Same answer whether or not it matched.
 {

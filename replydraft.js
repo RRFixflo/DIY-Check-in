@@ -9,7 +9,9 @@
 // writes them — it only writes its own reply-learned.json and reply-sent.json.
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const express = require('express');
+const payments = require('./payments');
 
 module.exports.mount = function mount(app, ctx) {
   const DIR = ctx.REPORTS_DIR;
@@ -175,7 +177,7 @@ module.exports.mount = function mount(app, ctx) {
     try {
       const d = await draft(String(req.query.kind || ''), rec);
       if (!d) return res.status(502).json({ error: 'The draft could not be written. Try again.' });
-      res.json({ subject: d.subject, body: d.body, to: rec.email || '', toValid: EMAIL_RE.test(String(rec.email || '')) });
+      res.json({ subject: d.subject, body: d.body, to: rec.email || '', toValid: EMAIL_RE.test(String(rec.email || '')), payAmount: String(req.query.kind || '') === 'cert' ? Number(rec.total || 0) : 0 });
     } catch (e) {
       console.error('reply draft failed', e && e.status, e && e.message);
       res.status(502).json({ error: 'The draft service had an error. Try again.' });
@@ -208,5 +210,120 @@ module.exports.mount = function mount(app, ctx) {
     console.log('enquiry reply sent to: ' + to);
     res.json({ ok: true });
     learnFrom(original, body);
+  });
+
+  // ---- Card-payment links: "give a button to make the proposed payment" ----
+  // The owner drops a Pay-by-card link into a reply; the customer taps it and pays by card
+  // through the same SumUp/Stripe checkout as /buy and floor plans; the owner is alerted and
+  // the payment is listed on /admin. Stored only in our own pay-links.json (no enquiry file touched).
+  const PUBLIC_BASE = (ctx.PUBLIC_BASE || process.env.PUBLIC_URL || '').replace(/\/+$/, '');
+  const notify = ctx.notify || null;
+  const addAdminSection = ctx.addAdminSection || null;
+  const payFile = path.join(DIR, 'pay-links.json');
+  const readPay = () => { const d = readJson('pay-links.json', null); return Array.isArray(d) ? d : []; };
+  const writePay = list => { try { fs.writeFileSync(payFile, JSON.stringify(list.slice(-1000), null, 2)); } catch (e) {} };
+  const money = p => '\u00a3' + (p / 100).toFixed(2).replace(/\.00$/, '');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const whenTxt = t => { try { return new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }); } catch (e) { return ''; } };
+  const payPage = (title, inner) => '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' + esc(title) + ' \u00b7 DIY Inventory</title>'
+    + '<style>body{margin:0;background:#F5F6F9;color:#13203A;font:16px/1.5 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif}main{max-width:460px;margin:0 auto;padding:44px 20px;text-align:center}.card{background:#fff;border-radius:16px;box-shadow:0 0 0 1px #E6E9F0;padding:28px 22px}h1{font-size:22px;margin:0 0 8px}p{color:#5B677C;margin:6px 0}.big{font-size:32px;font-weight:700;margin:6px 0 12px}.ok{color:#0a7a2f}.btn{display:inline-block;background:#1B2A4A;color:#fff;text-decoration:none;font-weight:600;padding:12px 24px;border-radius:999px;margin-top:10px}</style></head>'
+    + '<body><main><div class="card">' + inner + '</div><p style="font-size:12px;color:#9aa4b5;margin-top:16px">DIY Inventory</p></main></body></html>';
+  const payHits = {};
+  function payRate(req) {
+    const ip = String(req.headers['cf-connecting-ip'] || req.ip || 'x'), now = Date.now();
+    const e = payHits[ip] && now - payHits[ip].t < 60000 ? payHits[ip] : { n: 0, t: now };
+    e.n++; payHits[ip] = e; return e.n <= 60;
+  }
+
+  // Create a pay-by-card link for an amount, to paste into a reply.
+  app.post('/admin/reply-pay-link', express.urlencoded({ extended: false, limit: '8kb' }), (req, res) => {
+    if (!isOwner(req)) return res.status(403).json({ error: 'Sign in to the admin page.' });
+    if (!sameOrigin(req)) return res.status(403).json({ error: 'Make it from the admin page.' });
+    if (!payments.provider()) return res.status(503).json({ error: 'Card payments are not switched on.' });
+    if (!PUBLIC_BASE) return res.status(503).json({ error: 'The site address is not configured.' });
+    const b = req.body || {};
+    const rec0 = find(String(b.kind || ''), String(b.id || ''));
+    const pounds = Math.round(parseFloat(String(b.amount || '').replace(/[^0-9.]/g, '')) * 100) / 100;
+    if (!(pounds >= 1 && pounds <= 10000)) return res.status(400).json({ error: 'Enter an amount between \u00a31 and \u00a310,000.' });
+    const amountPence = Math.round(pounds * 100);
+    const label = (rec0 ? ((rec0.items ? rec0.items.map(i => i.name).join(' + ') + ' \u2014 ' : '') + (rec0.address || rec0.company || rec0.name || '')) : '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 180) || 'DIY Inventory';
+    const token = 'pay_' + crypto.randomBytes(16).toString('base64url');
+    const list = readPay();
+    list.push({ token, ref: '', amountPence, label, email: (rec0 && rec0.email) || '', kind: String(b.kind || ''), enquiryId: String(b.id || ''), status: 'pending', provider: '', providerId: '', checkoutUrl: '', checkoutAt: '', createdAt: new Date().toISOString(), paidAt: '' });
+    writePay(list);
+    const url = PUBLIC_BASE + '/pay/' + token;
+    res.json({ url, amount: money(amountPence), line: 'Pay ' + money(amountPence) + ' securely by card: ' + url });
+  });
+
+  // Customer opens the link -> start (or reuse) a checkout and send them to it.
+  app.get('/pay/:token', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+    if (!payRate(req)) return res.status(429).type('html').send(payPage('One moment', '<h1>One moment</h1><p>Please try again shortly.</p>'));
+    const list = readPay(), rec = list.find(x => x.token === req.params.token);
+    if (!rec) return res.status(404).type('html').send(payPage('Not found', '<h1>Link not found</h1><p>This payment link isn\u2019t valid.</p>'));
+    if (rec.status === 'paid') return res.type('html').send(payPage('Paid', '<h1 class="ok">\u2713 Already paid</h1><p>Thank you \u2014 this payment has been received.</p>'));
+    if (!payments.provider()) return res.status(503).type('html').send(payPage('Unavailable', '<h1>Payment unavailable</h1><p>Please contact us to pay.</p>'));
+    try {
+      var fresh = !rec.providerId || !rec.checkoutUrl || (Date.now() - new Date(rec.checkoutAt || 0).getTime() > 25 * 60 * 1000);
+      if (fresh) {
+        rec.ref = crypto.randomBytes(12).toString('hex');
+        const c = await payments.createCheckout({ provider: payments.provider(), ref: rec.ref, amountPence: rec.amountPence, name: 'DIY Inventory', detail: rec.label, email: rec.email, returnUrl: PUBLIC_BASE + '/pay/' + rec.token + '/done', cancelUrl: PUBLIC_BASE + '/pay/' + rec.token + '?cancelled=1', hookUrl: PUBLIC_BASE + '/pay/' + rec.token + '/done', tag: 'paylink' });
+        if (!c.url) throw new Error('no checkout url');
+        rec.provider = c.provider; rec.providerId = c.id; rec.checkoutUrl = c.url; rec.checkoutAt = new Date().toISOString(); writePay(list);
+      }
+      res.redirect(302, rec.checkoutUrl);
+    } catch (e) {
+      console.error('pay link checkout failed:', e && e.message);
+      res.status(502).type('html').send(payPage('Problem', '<h1>Couldn\u2019t start the payment</h1><p>Please contact us and we\u2019ll help.</p>'));
+    }
+  });
+
+  // Customer lands here after paying (and the provider's webhook too): verify and confirm.
+  app.all('/pay/:token/done', async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+    const list = readPay(), rec = list.find(x => x.token === req.params.token);
+    if (!rec) return req.method === 'POST' ? res.status(404).json({ ok: false }) : res.status(404).type('html').send(payPage('Not found', '<h1>Link not found</h1>'));
+    const done = () => req.method === 'POST' ? res.json({ ok: true }) : res.type('html').send(payPage('Thank you', '<h1 class="ok">\u2713 Payment received</h1><div class="big">' + money(rec.amountPence) + '</div><p>Thank you \u2014 your payment has been received. We\u2019ll be in touch.</p>'));
+    if (rec.status === 'paid') return done();
+    let v = null;
+    if (rec.provider && rec.providerId) { try { v = await payments.verify({ provider: rec.provider, providerId: rec.providerId, ref: rec.ref, amountPence: rec.amountPence, tag: 'paylink' }); } catch (e) { v = null; } }
+    if (v && v.paid) {
+      rec.status = 'paid'; rec.paidAt = new Date().toISOString(); writePay(list);
+      if (notify) notify({ title: '\ud83d\udcb3 Payment received: ' + money(rec.amountPence), message: [rec.label || '', rec.email || ''].filter(Boolean).join('\n'), tags: ['credit_card'], email: true, click: PUBLIC_BASE + '/admin#paylinks' });
+      return done();
+    }
+    if (req.method === 'POST') return res.json({ ok: false });
+    return res.type('html').send(payPage('Checking', '<h1>Payment not completed yet</h1><p>If you\u2019ve just paid, give it a moment.</p><p><a class="btn" href="/pay/' + esc(rec.token) + '">Try the payment again</a></p>'));
+  });
+
+  // Catch payments even when the customer doesn't return: re-check pending links.
+  async function sweepPay() {
+    const list = readPay(); let changed = false;
+    const cutoff = Date.now() - 48 * 3600 * 1000;
+    for (const rec of list) {
+      if (rec.status !== 'pending' || !rec.provider || !rec.providerId) continue;
+      if (new Date(rec.createdAt).getTime() < cutoff) continue;
+      try {
+        const v = await payments.verify({ provider: rec.provider, providerId: rec.providerId, ref: rec.ref, amountPence: rec.amountPence, tag: 'paylink' });
+        if (v && v.paid) {
+          rec.status = 'paid'; rec.paidAt = new Date().toISOString(); changed = true;
+          if (notify) notify({ title: '\ud83d\udcb3 Payment received: ' + money(rec.amountPence), message: [rec.label || '', rec.email || ''].filter(Boolean).join('\n'), tags: ['credit_card'], email: true, click: PUBLIC_BASE + '/admin#paylinks' });
+        }
+      } catch (e) { /* retry next time */ }
+    }
+    if (changed) writePay(list);
+  }
+  if (payments.provider()) setInterval(() => sweepPay().catch(() => {}), 5 * 60 * 1000);
+
+  // Show the owner their payment links on /admin.
+  if (addAdminSection) addAdminSection(() => {
+    const list = readPay().slice().reverse();
+    if (!list.length) return '';
+    const paid = list.filter(x => x.status === 'paid'), rev = Math.round(paid.reduce((a, x) => a + x.amountPence, 0)) / 100;
+    const rows = list.slice(0, 100).map(r => '<li><div style="flex:1;min-width:0"><strong>' + esc(money(r.amountPence)) + '</strong> <span class="pill ' + (r.status === 'paid' ? 'sent' : '') + '">' + (r.status === 'paid' ? 'Paid' : 'Awaiting payment') + '</span>'
+      + '<div class="sub">' + esc(r.label || '') + (r.email ? ' \u00b7 ' + esc(r.email) : '') + ' \u00b7 ' + esc(whenTxt(r.createdAt)) + (r.paidAt ? ' \u00b7 paid ' + esc(whenTxt(r.paidAt)) : '') + '</div>'
+      + (r.status !== 'paid' ? '<div class="sub" style="overflow-wrap:anywhere">Link: <a href="' + esc(PUBLIC_BASE + '/pay/' + r.token) + '" target="_blank" rel="noopener">' + esc(PUBLIC_BASE + '/pay/' + r.token) + '</a></div>' : '')
+      + '</div></li>').join('');
+    return '<details class="codes" id="paylinks"><summary>\ud83d\udcb3 Card-payment links <span class="sub" style="display:inline">\u2014 ' + paid.length + '/' + list.length + ' paid \u00b7 \u00a3' + rev.toFixed(2) + ' received</span></summary><ul>' + rows + '</ul></details>';
   });
 };

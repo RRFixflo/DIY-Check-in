@@ -88,7 +88,7 @@ ${rows ? '<ul style="list-style:none;padding:0;margin:0">' + rows + '</ul>' : ''
 <li>Railway → Variables: <b>INBOX_KEY</b> = a long random password (40+ letters and numbers).</li>
 <li>Cloudflare → diyinventory.co.uk → Email → Email Routing → Get started (it adds the MX and SPF records).</li>
 <li>Workers &amp; Pages → Create → Worker, paste <code>cloudflare/inbox-worker.js</code> from the code, Deploy; Settings → Variables: <b>INBOX_KEY</b> (Secret, same value), optional <b>FORWARD_TO</b> = your Gmail (it must first be a verified destination address in Email Routing).</li>
-<li>Email Routing → Routing rules → Catch-all address → Action “Send to a Worker” → this worker → Save.</li></ol></details></details><script src="/admin-tabs.js?v=1"></script><script src="/reply-draft.js?v=2"></script>`;
+<li>Email Routing → Routing rules → Catch-all address → Action “Send to a Worker” → this worker → Save.</li></ol></details></details><script src="/admin-tabs.js?v=1"></script><script src="/reply-draft.js?v=3"></script>`;
   });
 
   /* ---------- reading one ---------- */
