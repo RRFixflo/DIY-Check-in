@@ -252,7 +252,44 @@ r.get('/api/data', async function (req, res) {
 
 r.get('/api/ranks', function (req, res) {
   if (!signedIn(req)) return res.status(401).json({ ok: false, error: 'sign in' });
-  res.json(Object.assign({ ok: true, projects: PROJECTS.map(function (p) { return { key: p.key, name: p.name }; }) }, ranks.latest()));
+  res.json(Object.assign({ ok: true, approved: aRead().filter(function (x) { return x.status !== 'cancelled'; }), projects: PROJECTS.map(function (p) { return { key: p.key, name: p.name }; }) }, ranks.latest()));
+});
+/* ---- approved suggestions: the owner presses "Go ahead" on a "To get onto page 1" step; a scheduled Claude Code
+ * session reads the approved ones (X-HQ-Key = HQ_KEY), makes the change in that project's repo, puts it live and
+ * marks it done here. Kept in <dataDir>/hq-approved.json. */
+const fs = require('fs'), path = require('path');
+const AFILE = path.join(opts.dataDir || process.cwd(), 'hq-approved.json');
+const aRead = function () { try { return JSON.parse(fs.readFileSync(AFILE, 'utf8')); } catch (e) { return []; } };
+const aWrite = function (l) { try { fs.writeFileSync(AFILE + '.tmp', JSON.stringify(l.slice(-300))); fs.renameSync(AFILE + '.tmp', AFILE); } catch (e) { console.log('Command centre: could not save approvals: ' + e.message); } };
+const keyOk = function (req) { const k = String(req.get('x-hq-key') || ''); return HQ_KEY && k.length === HQ_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(HQ_KEY)); };
+const jsonBody = express.json({ limit: '20kb' });
+const clip = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); };
+r.get('/api/ranks/approved', function (req, res) {
+  if (!signedIn(req) && !keyOk(req)) return res.status(401).json({ ok: false, error: 'sign in' });
+  const l = aRead(); res.json({ ok: true, items: req.query.status ? l.filter(function (x) { return x.status === req.query.status; }) : l });
+});
+r.post('/api/ranks/approve', jsonBody, function (req, res) {
+  if (!signedIn(req)) return res.status(401).json({ ok: false, error: 'sign in' });
+  if (!sameOrigin(req)) return res.status(403).json({ ok: false, error: 'origin' });
+  const b = req.body || {}, p = PROJECTS.filter(function (x) { return x.key === b.project; })[0], what = clip(b.do, 300);
+  if (!p || !what) return res.status(400).json({ ok: false, error: 'missing' });
+  const l = aRead(), same = l.filter(function (x) { return x.project === p.key && x.do === what && x.status !== 'cancelled'; })[0];
+  if (b.cancel) { if (same && same.status === 'approved') { same.status = 'cancelled'; same.at2 = new Date().toISOString(); aWrite(l); } return res.json({ ok: true }); }
+  if (same) return res.json({ ok: true, item: same });
+  const it = { id: crypto.randomBytes(5).toString('hex'), project: p.key, name: p.name, do: what, why: clip(b.why, 300), status: 'approved', at: new Date().toISOString() };
+  l.push(it); aWrite(l);
+  if (opts.notify) try { opts.notify('✅ SEO step approved — ' + p.name, what); } catch (e) {}
+  res.json({ ok: true, item: it });
+});
+r.post('/api/ranks/approved/:id', jsonBody, function (req, res) {
+  if (!keyOk(req)) return res.status(401).json({ ok: false, error: 'key' });
+  const l = aRead(), it = l.filter(function (x) { return x.id === req.params.id; })[0];
+  if (!it) return res.status(404).json({ ok: false, error: 'not found' });
+  const st = String((req.body || {}).status || '');
+  if (['doing', 'done', 'not possible', 'approved'].indexOf(st) === -1) return res.status(400).json({ ok: false, error: 'status' });
+  it.status = st; it.note = clip((req.body || {}).note, 500); it.link = clip((req.body || {}).link, 300); it.at2 = new Date().toISOString(); aWrite(l);
+  if (st === 'done' && opts.notify) try { opts.notify('✅ SEO step done — ' + it.name, it.do + (it.note ? '\n' + it.note : '')); } catch (e) {}
+  res.json({ ok: true, item: it });
 });
 r.post('/api/ranks/run', function (req, res) {
   if (!signedIn(req)) return res.status(401).json({ ok: false, error: 'sign in' });
@@ -333,7 +370,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .rk-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.rk-h h2{margin:0;font-size:19px}.rk-h .sub{color:var(--mut);font-size:13px}
 .rk-h button{background:var(--pill);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
 .rk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.rk-big{font-size:17px;font-weight:700;margin:4px 0 6px}.rk-big b{color:#34d399}.rk-lead{font-size:14px;line-height:1.45;margin-bottom:10px}.rk-plan{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35);color:inherit;border-radius:10px;padding:10px 12px}.rk-ph{font-weight:700;font-size:14px;margin-bottom:6px}.rk-plan ol{margin:0;padding-left:20px}.rk-plan li{margin:0 0 8px;line-height:1.4;font-size:14px}.rk-plan li span{display:block;opacity:.75;font-size:13px}.rk-more{margin-top:12px}.rk-more summary{cursor:pointer;font-weight:600;color:#34d399;padding:6px 0}
+.rk-big{font-size:17px;font-weight:700;margin:4px 0 6px}.rk-big b{color:#34d399}.rk-lead{font-size:14px;line-height:1.45;margin-bottom:10px}.rk-plan{background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35);color:inherit;border-radius:10px;padding:10px 12px}.rk-ph{font-weight:700;font-size:14px;margin-bottom:6px}.rk-plan ol{margin:0;padding-left:20px}.rk-plan li{margin:0 0 8px;line-height:1.4;font-size:14px}.rk-plan li span{display:block;opacity:.75;font-size:13px}.rk-more{margin-top:12px}.rk-go{display:inline-block;margin-top:6px;background:#059669;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer;min-height:36px}.rk-go:disabled{opacity:.6}.rk-st{margin-top:6px;font-size:13px;font-weight:600}.rk-st.s-done{color:#34d399}.rk-st.s-not-possible{color:#f87171}.rk-st a{color:inherit}.rk-undo{background:none;border:1px solid currentColor;color:inherit;border-radius:6px;padding:2px 8px;font:inherit;cursor:pointer;margin-left:4px}.rk-apn{font-size:12px;opacity:.75;margin-top:4px}.rk-more summary{cursor:pointer;font-weight:600;color:#34d399;padding:6px 0}
 .rk-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
 .rk-c h3{margin:0 0 10px;font-size:16px}.rk-c h4{margin:14px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px;font-weight:600}
 .rk-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.rk-k{background:var(--pill);border-radius:12px;padding:9px 10px;min-width:0}
@@ -394,13 +431,19 @@ function load(){fetch(BASE+"/api/data",{headers:{"Accept":"application/json"}}).
 document.getElementById("refresh").onclick=function(){load();};
 var rkEl=document.getElementById("rk"),rkPoll=null;
 function arrow(now,was,lowerBetter){if(now==null||was==null||now===was)return "";var better=lowerBetter?now<was:now>was,d=Math.abs(Math.round((now-was)*10)/10);return ' <span class="'+(better?"up":"dn")+'">'+(better?"▲":"▼")+' '+d+'</span>';}
+var rkApproved=[];
+function rkAp(k,t){for(var i=0;i<rkApproved.length;i++)if(rkApproved[i].project===k&&rkApproved[i].do===t)return rkApproved[i];return null;}
+function rkApBtn(k,x,a){var d=' data-k="'+esc(k)+'" data-do="'+esc(x.do)+'" data-why="'+esc(x.why||'')+'"';
+if(!a)return '<button class="rk-go"'+d+'>✅ Go ahead</button>';
+var st={approved:'⏳ Approved — waiting to be done',doing:'🛠 Being done now',done:'✓ Done',"not possible":'✕ Couldn’t be done'}[a.status]||a.status;
+return '<div class="rk-st s-'+esc(String(a.status).replace(/ /g,'-'))+'">'+st+(a.note?' · '+esc(a.note):'')+(a.link?' · <a href="'+esc(a.link)+'" target="_blank" rel="noopener">see it</a>':'')+(a.status==='approved'?' <button class="rk-undo"'+d+'>Undo</button>':'')+'</div>';}
 function rkCard(key,name,p,b){
 if(!p)return '<div class="rk-c"><h3>'+esc(name)+'</h3><div class="rk-note">Not checked yet.</div></div>';
 var g=p.google||{},gb=(b&&b.google)||{},pl=p.plan||{},pg=g.on&&g.pos?Math.max(1,Math.ceil(g.pos/10)):null;
 var h='<div class="rk-c"><h3>'+esc(name)+'</h3>';
 h+='<div class="rk-big">'+(pg?(pg===1?'✅ On average you’re on <b>page 1</b> of Google':'On average you’re on <b>page '+pg+'</b> of Google'):'Google: not connected')+'</div>';
 if(pl.headline)h+='<div class="rk-lead">'+esc(pl.headline)+'</div>';
-if(pl.steps&&pl.steps.length){h+='<div class="rk-plan"><div class="rk-ph">🎯 To get onto page 1</div><ol>'+pl.steps.map(function(x){return '<li><b>'+esc(x.do)+'</b>'+(x.why?'<span>'+esc(x.why)+'</span>':'')+'</li>';}).join('')+'</ol></div>';}
+if(pl.steps&&pl.steps.length){h+='<div class="rk-plan"><div class="rk-ph">🎯 To get onto page 1</div><ol>'+pl.steps.map(function(x){var a=rkAp(key,x.do);return '<li><b>'+esc(x.do)+'</b>'+(x.why?'<span>'+esc(x.why)+'</span>':'')+rkApBtn(key,x,a)+'</li>';}).join('')+'</ol><div class="rk-apn">Press ✅ Go ahead and Claude makes the change on the website for you, usually within a day. You’ll get a message when it’s done.</div></div>';}
 else h+='<div class="rk-note">The to-do list appears after the next check.</div>';
 var nr=(g.near||[]);if(nr.length)h+='<div class="rk-ph" style="margin-top:10px">🔜 Closest to page 1</div>'+nr.map(function(t){return '<div class="rk-row"><span class="q">'+esc(t.q)+'</span><span class="p">page '+Math.ceil(t.pos/10)+' (#'+Math.round(t.pos)+')</span></div>';}).join('');
 h+='<details class="rk-more"><summary>More detail</summary>';
@@ -421,12 +464,13 @@ if(rv.error||rv.why)h+='<div class="rk-note">'+esc(rv.error||rv.why)+'</div>';
 (rv.rivals||[]).forEach(function(x){h+='<div class="rk-riv"><b>'+esc(x.site)+'</b> — '+esc(x.doing)+'</div>';});
 (rv.terms||[]).forEach(function(t){h+='<div class="rk-row"><span class="q">'+esc(t.term)+'</span><span class="p">'+(t.ours?'we’re #'+t.ours:'not in top 5')+(t.top&&t.top[0]?' · #1 '+esc(t.top[0]):'')+'</span></div>';});
 return h+'</details></div>';}
-function rkDraw(d){var now=d.now,b=d.before;
+function rkDraw(d){var now=d.now,b=d.before;rkApproved=d.approved||[];
 var when=now?new Date(now.at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}):'not yet';
 var h='<div class="rk-h"><div><h2>📈 Search &amp; AI rankings</h2><div class="sub">Checked '+esc(when)+' · checked again every Monday'+(d.running?' · <b>checking now — takes a few minutes</b>':'')+'</div></div><button id="rkRun"'+(d.running?' disabled':'')+'>'+(d.running?'Checking…':'↻ Check now')+'</button></div>';
 h+='<div class="rk-grid">'+(d.projects||[]).map(function(p){return rkCard(p.key,p.name,now&&now.projects[p.key],b&&b.projects[p.key]);}).join('')+'</div>';
 h+='<div class="rk-note" style="margin-top:8px">Google figures come from Search Console. Competitors are from a web search for each site’s main searches — close to Google’s order, not exact. AI checks ask each assistant a few customer questions.</div>';
 rkEl.innerHTML=h;var bt=document.getElementById("rkRun");if(bt)bt.onclick=function(){bt.disabled=true;bt.textContent="Checking…";fetch(BASE+"/api/ranks/run",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(){rkLoad();});};
+rkEl.querySelectorAll('.rk-go,.rk-undo').forEach(function(btn){btn.onclick=function(){var undo=btn.className==='rk-undo';btn.disabled=true;btn.textContent=undo?'…':'Saving…';fetch(BASE+'/api/ranks/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project:btn.getAttribute('data-k'),do:btn.getAttribute('data-do'),why:btn.getAttribute('data-why'),cancel:undo})}).then(function(){rkLoad();});};});
 clearTimeout(rkPoll);if(d.running)rkPoll=setTimeout(rkLoad,20000);}
 function rkLoad(){fetch(BASE+"/api/ranks").then(function(r){return r.ok?r.json():null;}).then(function(d){if(d&&d.ok)rkDraw(d);}).catch(function(){});}
 rkLoad();
