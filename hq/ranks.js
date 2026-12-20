@@ -132,10 +132,19 @@ module.exports = function create(o) {
       (j.output || []).forEach(x => (x.content || []).forEach(c => { if (c.type === 'output_text') { if (!j.output_text) text += c.text || ''; (c.annotations || []).forEach(a => { if (a.url) urls.push(a.url); }); } }));
       return { text, urls }; } },
     perplexity: { name: 'Perplexity', on: () => !!process.env.PERPLEXITY_API_KEY, run: async q => {
-      const r = await fetch((process.env.PERPLEXITY_API_BASE || 'https://api.perplexity.ai') + '/chat/completions', { method: 'POST', signal: AbortSignal.timeout(60000),
-        headers: { Authorization: 'Bearer ' + process.env.PERPLEXITY_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.PERPLEXITY_MODEL || 'sonar', messages: [{ role: 'user', content: q }] }) });
-      const tx = await r.text().catch(() => ''); let j = {}; try { j = JSON.parse(tx); } catch (e) {} if (!r.ok) throw new Error('Perplexity HTTP ' + r.status + ' ' + String((j.error && (j.error.message || j.error.type)) || tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).slice(0, 60));
-      return { text: (((j.choices || [])[0] || {}).message || {}).content || '', urls: (j.citations || []).concat((j.search_results || []).map(x => x && x.url)).filter(Boolean) }; } }
+      // Perplexity moved Sonar to its Agent API (/v1/responses); the old /chat/completions answers 403.
+      const r = await fetch((process.env.PERPLEXITY_API_BASE || 'https://api.perplexity.ai') + '/v1/responses', { method: 'POST', signal: AbortSignal.timeout(90000),
+        headers: { Authorization: 'Bearer ' + process.env.PERPLEXITY_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.PERPLEXITY_MODEL || 'sonar', input: q }) });
+      const tx = await r.text().catch(() => ''); let j = {}; try { j = JSON.parse(tx); } catch (e) {} if (!r.ok) throw new Error('Perplexity HTTP ' + r.status + ' ' + String((j.error && (j.error.message || j.error.type)) || tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).slice(0, 80));
+      // Read the answer text and every web address in it, whatever shape the answer takes.
+      const texts = [], urls = [];
+      (function walk(o) { if (!o || typeof o !== 'object') return; if (Array.isArray(o)) return o.forEach(walk);
+        for (const k of Object.keys(o)) { const v = o[k];
+          if ((k === 'text' || k === 'output_text' || k === 'content') && typeof v === 'string') texts.push(v);
+          else if (k === 'url' && typeof v === 'string') urls.push(v);
+          else if (typeof v === 'object') walk(v); } })(j.output || j);
+      if (typeof j.output_text === 'string' && !texts.includes(j.output_text)) texts.unshift(j.output_text);
+      return { text: texts.join('\n'), urls: urls.concat(j.citations || []).filter(Boolean) }; } }
   };
   const hostOf = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } };
   const SKIP = /(^|\.)(google|bing|youtube|facebook|instagram|wikipedia|reddit|gov\.uk|linkedin|x|twitter|tiktok|amazon|apple|trustpilot)\.[a-z.]+$/;
