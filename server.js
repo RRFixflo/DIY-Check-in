@@ -768,6 +768,9 @@ app.post('/api/access', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Rebuild a finished report into an editable copy when its online backup is gone (before reports.mount, so it
+// sits in front of /admin/reports/:id/edit; it only acts when there is no backup but the stored data remains).
+require('./reportedit').mount(app);
 reports.mount(app);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
