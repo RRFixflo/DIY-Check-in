@@ -106,7 +106,56 @@ function mount(app){
     return key;
   }
 
-  // In front of reports.js's edit route: only act in the one case it can't — no backup, but stored data exists.
+  // Find the online backup that produced a given stored report (by server-report id, photo key, or reference),
+  // returning its { dir, state } or null. Used to rebuild a COPY from the backup of the report it was copied from.
+  function backupStateFor(meta){
+    if (!meta) return null;
+    let keys = [];
+    try { keys = fs.readdirSync(DRAFTS).filter(k => /^[a-f0-9]{32}$/.test(k)); } catch (e) { return null; }
+    for (const k of keys){
+      const s = readJson(path.join(DRAFTS, k, 'state.json'));
+      if (!s) continue;
+      const match = s._serverReportId === meta.id || s.submittedId === meta.id || s.unpaidId === meta.id
+        || (meta.photoKey && s.photoKey === meta.photoKey)
+        || (meta.ref && s.meta && s.meta.ref === meta.ref);
+      if (match) return { dir: path.join(DRAFTS, k, 'photos'), state: s };
+    }
+    return null;
+  }
+
+  // A copy (made on /admin → "Make a copy as another type") has its own photos + index.json but no data.json and no
+  // backup of its own: copyAs() builds it from the ORIGINAL report's backup and stores it directly. To edit the copy
+  // we reproduce exactly that: clone the original's backup state, re-apply the copy's type / reference / photo key
+  // (as copyAs does), copy the backup's photos into a fresh draft, and hand it to the owner-edit flow. The original's
+  // signature rides along in the backup state, so — unlike a data.json rebuild — a copy keeps its signature.
+  function rebuildFromCopy(r){
+    if (!r.copiedFrom || !ID_RE.test(String(r.copiedFrom))) return null;
+    const orig = readJson(path.join(REPORTS_DIR, r.copiedFrom + '.json'));
+    const src = backupStateFor(orig);                     // the backup the copy was built from
+    if (!src) return null;
+    const s = JSON.parse(JSON.stringify(src.state));
+    // Drop the source's server-only bookkeeping, mirroring copyAs(), so this becomes a clean editable draft.
+    Object.keys(s).forEach(k => { if (k[0] === '_') delete s[k]; });
+    ['submittedId', 'unpaidId', 'sentAt', 'editOf', 'editedAt', 'pendingReplace', 'photosUploaded', 'dataUploaded', 'cloudSent'].forEach(k => delete s[k]);
+    s.meta = Object.assign({}, s.meta, { inspectionType: r.inspectionType || (s.meta && s.meta.inspectionType) || 'Check-In', ref: r.ref || (s.meta && s.meta.ref) || '', copyEmail: '' });
+    if ((r.inspectionType || '') === 'Check-In') s.earlier = null;   // a check-in isn't compared with an earlier report
+    s.photoKey = r.photoKey || s.photoKey || '';
+    s.finalizedAt = r.finalizedAt || s.finalizedAt || new Date().toISOString();
+    s.declarationAccepted = true;
+    s._serverReportId = r.id;        // links the finished edit back to this copy, so storeReport replaces it in place
+    s._rebuiltForEdit = true;
+    s._savedAt = new Date().toISOString();
+
+    const key = crypto.randomBytes(16).toString('hex');
+    const pdir = path.join(DRAFTS, key, 'photos');
+    fs.mkdirSync(pdir, { recursive: true });
+    try { for (const f of fs.readdirSync(src.dir)) fs.copyFileSync(path.join(src.dir, f), path.join(pdir, f)); }
+    catch (e) { return null; }
+    fs.writeFileSync(path.join(DRAFTS, key, 'state.json'), JSON.stringify(s));
+    return key;
+  }
+
+  // In front of reports.js's edit route: only act in the cases it can't — no backup, but the report is rebuildable.
   app.get('/admin/reports/:id/edit', (req, res, next) => {
     if (!isOwner(req)) return next();
     const id = String(req.params.id || '');
@@ -114,9 +163,11 @@ function mount(app){
     const r = readJson(path.join(REPORTS_DIR, id + '.json'));
     if (!r) return next();                                                   // unknown → reports.js answers
     if (hasBackup(r)) return next();                                         // real backup → reports.js uses it
-    if (!fs.existsSync(path.join(photoDir(id), 'data.json'))) return next(); // PDF-only → reports.js shows "can't edit"
+    const hasData = fs.existsSync(path.join(photoDir(id), 'data.json'));
+    if (!hasData && !r.copiedFrom) return next();                            // PDF-only, nothing to rebuild from
     let key = null;
-    try { key = rebuild(r); } catch (e) { console.error('report rebuild-for-edit failed: ' + id + ' — ' + e.message); }
+    try { key = hasData ? rebuild(r) : rebuildFromCopy(r); }
+    catch (e) { console.error('report rebuild-for-edit failed: ' + id + ' — ' + e.message); }
     if (!key) return next();
     console.log('report rebuilt for editing (backup gone): ' + id + ' (' + (r.address || '') + ') → draft ' + key);
     res.redirect(302, '/app?ownerEdit=' + key);
