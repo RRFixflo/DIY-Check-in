@@ -112,19 +112,29 @@ module.exports = function create(o) {
     });
     return { text, urls };
   }
+  let oaModel = '', oaTried = false;
   const ENGINES = {
     claude: { name: 'Claude', on: () => !!o.ai, run: q => claude('You are answering a member of the public in the United Kingdom. Search the web, then answer briefly and name specific companies or websites where it helps.', q, 3) },
     chatgpt: { name: 'ChatGPT', on: () => !!process.env.OPENAI_API_KEY, run: async q => {
-      const r = await fetch((process.env.OPENAI_API_BASE || 'https://api.openai.com') + '/v1/responses', { method: 'POST', signal: AbortSignal.timeout(90000),
-        headers: { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.OPENAI_MODEL || 'gpt-5-mini', tools: [{ type: 'web_search' }], input: q }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('OpenAI HTTP ' + r.status);
+      const OB = process.env.OPENAI_API_BASE || 'https://api.openai.com', OH = { Authorization: 'Bearer ' + process.env.OPENAI_API_KEY, 'Content-Type': 'application/json' };
+      const ask = m => fetch(OB + '/v1/responses', { method: 'POST', signal: AbortSignal.timeout(90000), headers: OH, body: JSON.stringify({ model: m, tools: [{ type: 'web_search' }], input: q }) });
+      let r = await ask(oaModel || process.env.OPENAI_MODEL || 'gpt-5-mini');
+      // Model not available on this account (404): pick the newest small GPT model the account lists, and remember it.
+      if (r.status === 404 && !oaTried) {
+        oaTried = true;
+        const l = await fetch(OB + '/v1/models', { headers: OH, signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => ({}));
+        const ids = (l.data || []).map(x => x.id).filter(id => /^gpt-[\d.]+(-mini)?$/.test(id)).sort((x, y) => (y.includes('mini') - x.includes('mini')) || y.localeCompare(x, 'en', { numeric: true }));
+        log('ChatGPT: model not available, the account lists ' + (ids.slice(0, 6).join(', ') || 'none'));
+        if (ids[0]) { oaModel = ids[0]; r = await ask(oaModel); }
+      }
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('OpenAI HTTP ' + r.status + ' ' + String((j.error && j.error.message) || '').slice(0, 60));
       let text = j.output_text || ''; const urls = [];
       (j.output || []).forEach(x => (x.content || []).forEach(c => { if (c.type === 'output_text') { if (!j.output_text) text += c.text || ''; (c.annotations || []).forEach(a => { if (a.url) urls.push(a.url); }); } }));
       return { text, urls }; } },
     perplexity: { name: 'Perplexity', on: () => !!process.env.PERPLEXITY_API_KEY, run: async q => {
       const r = await fetch((process.env.PERPLEXITY_API_BASE || 'https://api.perplexity.ai') + '/chat/completions', { method: 'POST', signal: AbortSignal.timeout(60000),
         headers: { Authorization: 'Bearer ' + process.env.PERPLEXITY_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model: process.env.PERPLEXITY_MODEL || 'sonar', messages: [{ role: 'user', content: q }] }) });
-      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('Perplexity HTTP ' + r.status);
+      const tx = await r.text().catch(() => ''); let j = {}; try { j = JSON.parse(tx); } catch (e) {} if (!r.ok) throw new Error('Perplexity HTTP ' + r.status + ' ' + String((j.error && (j.error.message || j.error.type)) || tx.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).slice(0, 60));
       return { text: (((j.choices || [])[0] || {}).message || {}).content || '', urls: (j.citations || []).concat((j.search_results || []).map(x => x && x.url)).filter(Boolean) }; } }
   };
   const hostOf = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } };
@@ -139,7 +149,7 @@ module.exports = function create(o) {
           const a = await E.run(q), urls = a.urls || [], ours = urls.some(u => hostOf(u) === t.host);
           n++; if (t.brand.test(a.text || '') || ours) yes++;
           urls.forEach(u => { const h = hostOf(u); if (h && h !== t.host && !SKIP.test(h)) others[h] = (others[h] || 0) + 1; });
-        } catch (e) { errs.push(e.message.slice(0, 80)); }
+        } catch (e) { errs.push(e.message.slice(0, 120)); }
       }
       out[k] = { name: E.name, asked: n, yes, score: n ? Math.round(100 * yes / n) : null, named: Object.keys(others).sort((a, b) => others[b] - others[a]).slice(0, 5), error: n ? '' : (errs[0] || '') };
     }
