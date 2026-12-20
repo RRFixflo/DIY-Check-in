@@ -787,6 +787,7 @@ const NOT_FOUND = { key: '', path: '/404', title: 'Page not found · DIY Invento
     <li><a href="/app">Start an inventory, check-in or check-out (free to start)</a></li>
     <li><a href="/guides">Guides for landlords and tenants</a></li>
     <li><a href="/inventory-template">Free inventory template (PDF and Word)</a></li>
+    <li><a href="/inventory-for-tenants">Inventory for tenants: checking in step by step</a></li>
     <li><a href="/checklists">Room-by-room checklists</a></li>
     <li><a href="/property-report">Free property report for any UK postcode</a></li>
     <li><a href="/landlords">Free landlord dashboard</a></li>
