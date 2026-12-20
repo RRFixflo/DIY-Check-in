@@ -9,7 +9,10 @@ const path = require('path');
 
 const KEY_RE = /^[a-f0-9]{32}$/;
 const PID_RE = /^[A-Za-z0-9_-]{1,48}$/;
-const KEEP_DAYS = 180;
+// Finished reports stay editable from their backup for a long time (the owner: "I should always be able to edit it");
+// unfinished/abandoned drafts are cleared sooner. Both overridable by env.
+const KEEP_DAYS = Math.max(180, parseInt(process.env.DRAFTS_KEEP_DAYS, 10) || 1000);          // finished (editable) backups
+const DRAFT_KEEP_DAYS = Math.max(30, parseInt(process.env.DRAFTS_DRAFT_KEEP_DAYS, 10) || 180); // unfinished drafts
 
 function mount(app, ctx){
   const { REPORTS_DIR, esc, clip, clientIp, limiter, deviceName, notify, requireAdmin, sameOrigin, PUBLIC_URL } = ctx;
@@ -31,14 +34,21 @@ function mount(app, ctx){
     return keys.map(key => { const s = readJson(path.join(dirOf(key), 'state.json')); return s ? { key, s } : null; }).filter(Boolean)
       .sort((a, b) => String(b.s._savedAt).localeCompare(String(a.s._savedAt)));
   }
-  // Old drafts go after 180 days, and the oldest finished ones first if the folder is over its cap.
+  // Finished reports stay editable far longer (KEEP_DAYS); unfinished drafts go sooner (DRAFT_KEEP_DAYS).
+  // Over the cap, abandoned/unfinished drafts are shed first (oldest), finished backups only as a last resort,
+  // so a report you might still want to edit is the last thing to go.
+  const isFinished = s => !!(s.submittedId || s.finalizedAt);
   function sweep(){
     const now = Date.now();
-    list().forEach(({ key, s }) => { if (now - new Date(s._savedAt || 0).getTime() > KEEP_DAYS * 86400000) fs.rmSync(dirOf(key), { recursive: true, force: true }); });
+    list().forEach(({ key, s }) => {
+      const limit = (isFinished(s) ? KEEP_DAYS : DRAFT_KEEP_DAYS) * 86400000;
+      if (now - new Date(s._savedAt || 0).getTime() > limit) fs.rmSync(dirOf(key), { recursive: true, force: true });
+    });
     countedAt = 0;
     if (usage() > MAX_BYTES) {
-      const old = list().reverse();
-      for (const { key, s } of old) { if (usage() <= MAX_BYTES * 0.9) break; if (s.submittedId || s.finalizedAt) { fs.rmSync(dirOf(key), { recursive: true, force: true }); countedAt = 0; } }
+      const oldest = list().reverse();                                  // oldest first
+      const order = oldest.filter(x => !isFinished(x.s)).concat(oldest.filter(x => isFinished(x.s)));
+      for (const { key } of order) { if (usage() <= MAX_BYTES * 0.9) break; fs.rmSync(dirOf(key), { recursive: true, force: true }); countedAt = 0; }
     }
   }
   setTimeout(sweep, 60 * 1000).unref();
@@ -169,7 +179,7 @@ function mount(app, ctx){
     }).join('');
     const waiting = all.filter(d => d.s.finalizedAt && !paidS(d.s)).length;
     return `<details class="codes" id="drafts"${waiting ? ' open' : ''}><summary>📝 Reports in progress <span class="sub" style="display:inline">— ${all.length ? all.length + ' backed up' + (waiting ? ', ' + waiting + ' finished but not paid' : '') : 'none yet'}</span></summary>
-<p class="sub">Every report is backed up here as it’s being done, with its photos, whether it’s finished or not. Unfinished backups are deleted after ${KEEP_DAYS} days.</p>
+<p class="sub">Every report is backed up here as it’s being done, with its photos, whether it’s finished or not. Finished reports stay here so you can edit them for ${KEEP_DAYS} days; unfinished drafts are cleared after ${DRAFT_KEEP_DAYS} days.</p>
 ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
   }
 
