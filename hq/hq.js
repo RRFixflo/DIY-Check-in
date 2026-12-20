@@ -261,7 +261,9 @@ const fs = require('fs'), path = require('path');
 const AFILE = path.join(opts.dataDir || process.cwd(), 'hq-approved.json');
 const aRead = function () { try { return JSON.parse(fs.readFileSync(AFILE, 'utf8')); } catch (e) { return []; } };
 const aWrite = function (l) { try { fs.writeFileSync(AFILE + '.tmp', JSON.stringify(l.slice(-300))); fs.renameSync(AFILE + '.tmp', AFILE); } catch (e) { console.log('Command centre: could not save approvals: ' + e.message); } };
-const keyOk = function (req) { const k = String(req.get('x-hq-key') || ''); return HQ_KEY && k.length === HQ_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(HQ_KEY)); };
+// HQ_KEY (the projects' feeds) or HQ_CLAUDE_KEY (Claude's own key for doing the approved steps).
+const keyOk = function (req) { const k = String(req.get('x-hq-key') || '');
+  return [HQ_KEY, process.env.HQ_CLAUDE_KEY || ''].some(function (want) { return want && k.length === want.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(want)); }); };
 const jsonBody = express.json({ limit: '20kb' });
 const clip = function (v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n); };
 r.get('/api/ranks/approved', function (req, res) {
