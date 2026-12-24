@@ -132,7 +132,6 @@ function mount(app, ctx){
       const r = await publish(item);
       item.status = 'posted'; item.postedAt = new Date().toISOString(); item.link = r.link || ''; item.err = ''; (s.lastPosted = s.lastPosted || {})[item.media[0]] = item.postedAt;
       logLine(s, (how || 'Posted') + ' to Instagram: ' + (item.media[0] || '') + (r.link ? ' — ' + r.link : ''));
-      if (notify) notify({ title: 'Posted to Instagram', message: (item.media[0] || '') + (r.link ? '\n' + r.link : ''), tags: ['camera'], click: r.link || ((PUBLIC_BASE || '') + '/admin#autopost') });
       return { ok: true, link: r.link };
     } catch (e) {
       item.status = 'error'; item.err = e.message; item.tries = (item.tries || 0) + 1;
@@ -284,7 +283,7 @@ function mount(app, ctx){
       await St.publish({ base: baseFor(tok), uid: a.uid, tok, imageUrl: mediaUrl(name) });
       s.stories = [{ at: new Date().toISOString(), from: f }].concat(s.stories || []).slice(0, 60);
       logLine(s, 'Story posted (from ' + f + ')');
-    } catch (e) { logLine(s, 'Couldn’t post today’s Story: ' + e.message); }
+    } catch (e) { logLine(s, 'Couldn’t post today’s Story: ' + e.message); say('⚠ Instagram Story didn’t post', e.message); }
     write(s);
   }
   async function tick(){
