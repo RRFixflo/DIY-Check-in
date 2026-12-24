@@ -253,7 +253,7 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   async function postNow(item, s){
     const r = await publish(item); item.postedAt = new Date().toISOString(); item.link = r.link; item.igId = r.id;
     s.posts = [item].concat(s.posts || []).slice(0, 300); logLine(s, `Posted ${item.kind}: "${item.headline}" ${r.link}`); write(s);
-    say('Tiam: posted on Instagram', `"${item.headline}"\n${r.link}`); return r;
+    return r;
   }
 
   // ---- The daily slots -----------------------------------------------------------------------------------------------
