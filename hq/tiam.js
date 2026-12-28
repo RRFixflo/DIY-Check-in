@@ -81,6 +81,20 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   }
   const small = async (file, px) => (await sharp()(file).resize(px || 512, px || 512, { fit: 'inside' }).jpeg({ quality: 70 }).toBuffer()).toString('base64');
   const menuList = () => MENU.map(i => '- ' + i.name + ' (' + i.section + ')').join('\n');
+  // Colour sanity gate (the owner, 28 Dec 2026: a coffee photo went out captioned as "Matcha Gold").
+  // A matcha drink is unmistakably green and blue matcha unmistakably blue. If a photo tagged as one
+  // isn't that colour the match is wrong, so we drop the dish name and the caption stays general rather
+  // than describing the wrong drink. Dishes with no signature colour (burgers, coffee, most teas) are
+  // trusted as tagged — this only guards the few that a wrong guess would make obviously false.
+  const avgRGB = async file => { try { const { channels } = await sharp()(file).resize(48, 48, { fit: 'cover' }).removeAlpha().stats(); return { r: channels[0].mean, g: channels[1].mean, b: channels[2].mean }; } catch (e) { return null; } };
+  const dishColour = name => { const n = String(name || '').toLowerCase(); if (/blue\s*matcha/.test(n)) return 'blue'; if (/matcha|green\s*tea/.test(n)) return 'green'; return ''; };
+  async function verifiedDish(photoId, dishName){
+    if (!dishName || !MENU.some(m => m.name === dishName)) return '';
+    const want = dishColour(dishName); if (!want) return dishName;              // no signature colour → trust the tag
+    const c = await avgRGB(path.join(LIB, photoId + '.jpg')); if (!c) return dishName;
+    const ok = want === 'green' ? (c.g + 6 >= c.r && c.g + 6 >= c.b) : (c.b + 4 >= c.r && c.b + 4 >= c.g);
+    return ok ? dishName : '';                                                   // wrong colour → caption stays general
+  }
   // Each photo checked once, 6 at a time.
   async function checkLibrary(maxBatches){
     if (!ai) return 0;
@@ -93,20 +107,26 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
       content.push({ type: 'text', text: `These are photos from the Instagram of Tiam, a London café (bubble tea, coffee, smash burgers, desserts, waffles). We want to reuse some in new Instagram posts. For each photo (n = its number) say whether it can be used (ok): only when it clearly and appetisingly shows food, a drink, a dessert, or the café's own counter, room or shopfront interior. NOT ok: any photo that already has words, graphics, a designed layout, stickers or a border added on it (we add our own text), people's faces, children, other brands' logos or packaging as the main subject, flyers, events, sports kits, politics, blurry or dark photos, screenshots. kind: food / drink / dessert / cafe / other. dish: the exact name from this menu when you're confident the photo shows that item, else "". what: up to 12 words on what it shows. why: if not ok, the reason in a few words, else "".\n\nMENU:\n${menuList()}` });
       let out; try { out = await claude(content, CHECK_SCHEMA); } catch (e) { const s2 = read(); logLine(s2, 'Photo check failed: ' + e.message); write(s2); break; }
       const s2 = read();
-      for (const p of out.photos || []) { const t = todo[p.n - 1]; if (!t || !s2.lib[t[0]]) continue; const dish = MENU.some(m => m.name === p.dish) ? p.dish : ''; Object.assign(s2.lib[t[0]], { ok: !!p.ok && p.kind !== 'other', kind: p.kind, dish, what: String(p.what || '').slice(0, 120), why: String(p.why || '').slice(0, 80) }); n++; }
+      for (const p of out.photos || []) { const t = todo[p.n - 1]; if (!t || !s2.lib[t[0]]) continue; const dish = await verifiedDish(t[0], p.dish); Object.assign(s2.lib[t[0]], { ok: !!p.ok && p.kind !== 'other', kind: p.kind, dish, what: String(p.what || '').slice(0, 120), why: String(p.why || '').slice(0, 80) }); n++; }
       for (const [id] of todo) if (s2.lib[id] && s2.lib[id].ok === undefined) s2.lib[id].ok = false;
       write(s2);
     }
     return n;
   }
   const usable = s => Object.entries(s.lib || {}).filter(([id, v]) => v.ok && fs.existsSync(path.join(LIB, id + '.jpg'))).map(([id, v]) => Object.assign({ id }, v));
-  // The photo(s) used least recently, never the same one twice in a row; a Reel takes four of one kind when it can.
+  // Never post a photo twice (the owner, 28 Dec 2026: "no photo should reappear twice"): once a photo is
+  // used it drops out of the pool until EVERY usable photo has been posted, then the oldest-used come round
+  // again. A monotonic counter orders them — two picks never tie, which is what collapsed the old
+  // timestamp version onto one image. The library keeps growing (new café posts are copied in), so fresh
+  // photos keep arriving and a repeat is rare in practice. A Reel takes four of one kind when it can.
   function pick(s, count, kind){
-    // Photos already posted by hand (the Red Velvet Cake post, 15 Dec 2026) count as just used, so they come round last.
-    const used = s.used || {}; for (const id of HAND_POSTED) if (!used[id]) used[id] = '2026-12-15T18:12:44Z';
-    const all = usable(s).sort((a, b) => String(used[a.id] || '').localeCompare(String(used[b.id] || '')) || (b.dish ? 1 : 0) - (a.dish ? 1 : 0));
+    const used = s.used || {};
+    for (const id of HAND_POSTED) if (!(id in used)) used[id] = 0;                         // posted by hand → already used
+    const seq = id => (id in used ? (typeof used[id] === 'number' ? used[id] : 1) : -1);   // -1 = never posted; legacy ISO → 1
+    const all = usable(s).sort((a, b) => seq(a.id) - seq(b.id) || (b.dish ? 1 : 0) - (a.dish ? 1 : 0) || a.id.localeCompare(b.id));
     let list = kind ? all.filter(p => p.kind === kind) : all; if (list.length < count) list = all;
-    const out = list.slice(0, count); out.forEach(p => { used[p.id] = new Date().toISOString(); }); s.used = used; return out;
+    const out = list.slice(0, count);                                                      // never-posted first, then oldest-used
+    s.photoSeq = (s.photoSeq || 0) + 1; out.forEach(p => { used[p.id] = s.photoSeq; }); s.used = used; return out;
   }
 
   // ---- Writing, checked in code -----------------------------------------------------------------------------------
@@ -130,7 +150,8 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   }
   const RULES = `RULES: British English, warm and appetising, plain words, no hype. Write ONLY about what the photo(s) show; use the menu's own wording for a dish (never invent ingredients, dishes or flavours). Never mention prices, money, deals, offers, discounts or anything free. Never mention the café's address, street, area or postcode, and never say "visit us", "pop in", "come down" or similar (the owner's rule). No superlatives (best, finest, number one), no awards, no health claims, no other companies' names. Write as the café talking about its own food and drinks: never mention "the photo", "the picture", "in the shot" or what can be "spotted". Never mention days, times of day (morning, breakfast time, late night), opening hours or weekends. Only name a dish you can clearly see; anything else in the picture is left out rather than guessed. The call to action is always ordering on Uber Eats: the caption's last line is exactly "Order on Uber Eats 👉 link in bio". 1-3 emoji in the caption, no hashtags.`;
   async function writePost(photo, recent){
-    const item = MENU.find(m => m.name === photo.dish);
+    const dish = await verifiedDish(photo.id, photo.dish);
+    const item = MENU.find(m => m.name === dish);
     const content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await small(path.join(LIB, photo.id + '.jpg'), 768) } },
       { type: 'text', text: `Write one Instagram post for Tiam (@tiamlondon), a London café and restaurant: bubble tea, specialty coffee and lattes, halal smash burgers, milk cakes and waffles.\nThe post uses this photo. ${item ? `It shows "${item.name}" from the menu: ${item.desc}` : 'It shows: ' + (photo.what || 'something from the menu') + '. If you can\'t tell exactly which menu item it is, describe it generally (e.g. "our bubble teas") rather than naming one.'}\n\n${RULES}\nAvoid these recent headlines:\n${recent.slice(-40).map(h => '- ' + h).join('\n') || '- (none)'}\n\nReply as JSON: {"kicker":"2-3 words in capitals, e.g. NEW FAVOURITE","headline":"8-46 characters, the big line","sub":"one line up to 84 characters","caption":"50-110 words ending with the line Order on Uber Eats 👉 link in bio"}` }];
     const schema = { type: 'object', additionalProperties: false, required: ['kicker', 'headline', 'sub', 'caption'], properties: { kicker: { type: 'string' }, headline: { type: 'string' }, sub: { type: 'string' }, caption: { type: 'string' } } };
@@ -148,7 +169,7 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   }
   async function writeReel(photos, recent){
     const content = [];
-    for (let i = 0; i < photos.length; i++) { const it = MENU.find(m => m.name === photos[i].dish); content.push({ type: 'text', text: `Slide ${i + 1} photo${it ? ` (menu: "${it.name}": ${it.desc})` : photos[i].what ? ' (' + photos[i].what + ')' : ''}:` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await small(path.join(LIB, photos[i].id + '.jpg')) } }); }
+    for (let i = 0; i < photos.length; i++) { const dish = await verifiedDish(photos[i].id, photos[i].dish); const it = MENU.find(m => m.name === dish); content.push({ type: 'text', text: `Slide ${i + 1} photo${it ? ` (menu: "${it.name}": ${it.desc})` : photos[i].what ? ' (' + photos[i].what + ')' : ''}:` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await small(path.join(LIB, photos[i].id + '.jpg')) } }); }
     content.push({ type: 'text', text: `Write a short 4-slide Instagram Reel for Tiam (@tiamlondon), a London café: bubble tea, coffee and lattes, halal smash burgers, desserts. Slide n is shown over photo n and its words must be about photo n only (a dish named on a slide must be the one in that slide's photo; if unsure, describe it generally, e.g. "Our milk teas"). Slide 1 is a hook about photo 1, slides 2-3 are about photos 2-3, slide 4 closes with "Order on Uber Eats".\n\n${RULES}\nAvoid these recent first lines:\n${recent.slice(-40).map(h => '- ' + h).join('\n') || '- (none)'}\n\nReply as JSON: {"slides":[{"text":"up to 56 characters"} x4],"voiceover":"22-42 spoken words, warm and natural, no emoji, ending by saying they can order on Uber Eats","caption":"40-100 words ending with the line Order on Uber Eats 👉 link in bio"}` });
     const schema = { type: 'object', additionalProperties: false, required: ['slides', 'voiceover', 'caption'], properties: { slides: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } } }, voiceover: { type: 'string' }, caption: { type: 'string' } } };
     let o = await claude(content, schema), why = check(o, recent, 'reel');
