@@ -44,11 +44,20 @@ function create(cfg){
     return { ph, pw, pt, dom };
   }
 
-  // The photo used least recently (photos: absolute paths of the site's own pictures).
+  // The photo used least recently (photos: absolute paths of the site's own pictures). Kept in a strict order by a
+  // monotonic counter, NOT an ISO timestamp. The timestamp version collided whenever two picks landed in the same
+  // second/millisecond (every slide of a Reel, or two posts close together), and the tie then fell back to alphabetical
+  // order — so it pinned every pick to the first photo and the account showed the same image. The counter can't tie:
+  // never-used first (−1), then oldest count, and the just-used photo goes to the back, so the pool genuinely cycles.
   function photoFor(state){
     const used = state.photoUsed || {};
-    const list = cfg.photos.filter(p => fs.existsSync(p)).sort((x, y) => String(used[x] || '').localeCompare(String(used[y] || '')) || x.localeCompare(y));
-    const p = list[0]; if (p) { used[p] = new Date().toISOString(); state.photoUsed = used; } return p;
+    const list = cfg.photos.filter(p => fs.existsSync(p));
+    if (!list.length) return null;
+    const seq = p => (typeof used[p] === 'number' ? used[p] : -1);   // legacy ISO strings count as never-used (−1)
+    list.sort((x, y) => seq(x) - seq(y) || x.localeCompare(y));
+    const p = list[0];
+    state.photoSeq = (state.photoSeq || 0) + 1; used[p] = state.photoSeq; state.photoUsed = used;
+    return p;
   }
 
   async function renderPost(spec, state, file){
