@@ -464,7 +464,7 @@ function mount(app, ctx){
   <div class="sec-head"><span class="kicker">Questions</span><h2>About the landlord dashboard.</h2><p>Anything else? <a href="/contact">Send us a message</a>.</p></div>
   <div class="faq">${FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
 </div></section>
-<section class="final"><img src="/img/living.webp" alt="" loading="lazy" width="1000" height="667"><div class="wrap"><h2>Add your first property.</h2><p>It’s free, and it takes a few minutes.</p><a class="btn" href="${acc ? '/account' : '/account/sign-up'}">${acc ? 'Go to your properties' : 'Create a free account'}</a></div></section>`;
+<section class="final"><img src="/img/living.webp" alt="A living room in a rental property" loading="lazy" width="1000" height="667"><div class="wrap"><h2>Add your first property.</h2><p>It’s free, and it takes a few minutes.</p><a class="btn" href="${acc ? '/account' : '/account/sign-up'}">${acc ? 'Go to your properties' : 'Create a free account'}</a></div></section>`;
     return body;
   }
   app.get(['/landlords', '/landlords/'], (req, res) => send(req, res, { key: 'landlords', path: '/landlords', index: true, title: 'Free landlord dashboard: certificates, EPC and tenancy reminders',
