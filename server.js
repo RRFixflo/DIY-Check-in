@@ -399,8 +399,29 @@ function faqLd(body){
 }
 let seoOverride = pg => pg;   // seoauto.js: titles tuned from Search Console
 let popularAreas = () => '', popularUs = () => '';   // the home page's "Popular areas" (area hubs not in Google yet, most searched first)
+// Google shows about 60 characters of a title and 160 of a description: keep every page within that (SEO check, 29 Dec 2026:
+// 1,000+ pages had titles of 63–91 characters). The brand goes first, then the part after a question / colon / dash, then words at the end.
+function fitTitle(t){
+  t = String(t || '').trim(); const MAX = 62;
+  if (t.length <= MAX) return t;
+  t = t.replace(/\s*·\s*DIY Inventory$/, '');
+  if (t.length <= MAX) return t;
+  t = t.replace(/ and /g, ' & ');
+  if (t.length <= MAX) return t;
+  const cut = t.search(/\?|:\s|\s[—–-]\s|\s·\s/);
+  if (cut >= 30 && cut <= MAX) return t.slice(0, cut + (t[cut] === '?' ? 1 : 0)).trim();
+  const w = t.slice(0, MAX + 1).replace(/\s+\S*$/, '');
+  return w.replace(/[\s,;:·—–-]+$/, '');
+}
+function fitDesc(d){
+  d = String(d || '').replace(/\s+/g, ' ').trim();
+  if (d.length <= 165) return d;
+  const w = d.slice(0, 158).replace(/\s+\S*$/, '').replace(/[\s,;:·—–-]+$/, '');
+  return /[.!?]$/.test(w) ? w : w + '…';
+}
 function renderPage(pg, req, notice){
   pg = seoOverride(pg);
+  pg = Object.assign({}, pg, { title: fitTitle(pg.title), desc: fitDesc(pg.desc) });
   notice = notice || turnstile.retryNotice(req);   // back from a form whose security check failed
   const key = pg.key;
   // The home page's house photo follows the visitor's country (Cloudflare's header; ?country= to preview): a British brick house
