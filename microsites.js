@@ -78,7 +78,11 @@ const SATELLITES = [
   { key: 'dampreportcroydon', name: 'Damp & Mould Report · Croydon', domain: 'dampreportcroydon.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
   { key: 'dampreportnewham', name: 'Damp & Mould Report · Newham', domain: 'dampreportnewham.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
   { key: 'dampreporttowerhamlets', name: 'Damp & Mould Report · Tower Hamlets', domain: 'dampreporttowerhamlets.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
-  { key: 'dampreportlambeth', name: 'Damp & Mould Report · Lambeth', domain: 'dampreportlambeth.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' }
+  { key: 'dampreportlambeth', name: 'Damp & Mould Report · Lambeth', domain: 'dampreportlambeth.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportbrent', name: 'Damp & Mould Report · Brent', domain: 'dampreportbrent.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportealing', name: 'Damp & Mould Report · Ealing', domain: 'dampreportealing.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportharingey', name: 'Damp & Mould Report · Haringey', domain: 'dampreportharingey.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportlewisham', name: 'Damp & Mould Report · Lewisham', domain: 'dampreportlewisham.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' }
 ];
 const statusCache = {}; // url -> { ok, code, at }
 
