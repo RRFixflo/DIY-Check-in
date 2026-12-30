@@ -44,6 +44,18 @@ details{border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;ma
 footer{padding:28px 0 90px;font-size:14px;color:var(--muted)}
 .callbar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--line)}.callbar .btn{flex:1}
 @media (min-width:860px){.callbar{display:none}footer{padding-bottom:28px}}
+.hero .wrap.herogrid{display:grid;gap:26px;align-items:center;padding-top:36px;padding-bottom:32px}
+@media (min-width:820px){.hero .wrap.herogrid{grid-template-columns:1.08fr .92fr;gap:34px}}
+.herotext>*:first-child{margin-top:0}.herotext .ctas{margin-top:4px}
+.herophoto{position:relative;border-radius:var(--r);overflow:hidden;box-shadow:0 20px 48px rgba(20,32,46,.22);aspect-ratio:16/10;background:var(--tint)}
+.herophoto img{width:100%;height:100%;object-fit:cover;display:block}
+.herophoto .credit{position:absolute;right:7px;bottom:6px;font:600 10px var(--bf);color:#fff;background:rgba(10,18,28,.52);padding:2px 7px;border-radius:7px;text-decoration:none;letter-spacing:.02em}
+.herophoto.sky{display:grid;place-items:end stretch;background:linear-gradient(180deg,var(--tint),color-mix(in srgb,var(--accent) 16%,var(--tint)))}
+.herophoto.sky svg{width:100%;height:auto;display:block}
+.photoband{position:relative;line-height:0;border-bottom:1px solid var(--line)}
+.photoband img{width:100%;height:clamp(180px,26vw,300px);object-fit:cover;display:block}
+.photoband .credit{position:absolute;right:8px;bottom:8px;font:600 10px var(--bf);color:#fff;background:rgba(10,18,28,.52);padding:2px 7px;border-radius:7px;text-decoration:none;line-height:1.4}
+.photocredit{font-size:12px;color:var(--muted);margin-top:10px}.photocredit a{color:var(--muted)}
 .bar{background:var(--accent);color:#fff;font-size:14px;padding:7px 0}.bar .pill{background:var(--accent2);color:#111;border-radius:999px;padding:2px 10px;font-weight:800;font-size:12px;margin-right:8px;text-transform:uppercase}
 header.top{background:var(--accent2);border:0}header.top .brand{color:#111;display:grid;line-height:1.15}header.top .brand small{font:600 11px var(--bf);letter-spacing:.08em;text-transform:uppercase}
 header.top nav{display:none;gap:22px}header.top nav a{color:#111;text-decoration:none;font-weight:600;font-size:15px}@media (min-width:900px){header.top nav{display:flex}}
@@ -136,6 +148,7 @@ days.innerHTML=h+'<label class="chip"><input type="radio" name="day" value="" ch
 function setWhen(){var a=f.querySelector('[name=day]:checked'),b=f.querySelector('[name=tod]:checked');when.value=[(a&&a.value)||'Any day',b&&b.value!=='any'?b.value:''].filter(Boolean).join(', ');}
 f.addEventListener('change',setWhen);setWhen();})();</script><footer><div class="wrap">
 <p><b>Enfield EICR Reports</b> is a booking service run by DIY Inventory, 28 Harper Road, London SE1 6AD. Email <a href="mailto:info@residentialrealtors.co.uk">info@residentialrealtors.co.uk</a>, phone <a href="tel:02070968136">020 7096 8136</a>. Inspections are carried out by qualified electricians (NICEIC registered, no. 619783000).</p>
-<p>The legal summary on this page is general information for landlords in England, not legal advice. <a href="/privacy/">Privacy</a> · © 2026 DIY Inventory</p></div></footer>
+<p>The legal summary on this page is general information for landlords in England, not legal advice. <a href="/privacy/">Privacy</a> · © 2026 DIY Inventory</p>
+</div></footer>
 <div class="callbar"><a class="btn alt" href="tel:02070968136">Call</a><a class="btn main" href="/#book">Book now</a></div>
 </body></html>

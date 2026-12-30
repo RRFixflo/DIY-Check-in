@@ -44,15 +44,27 @@ details{border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;ma
 footer{padding:28px 0 90px;font-size:14px;color:var(--muted)}
 .callbar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--line)}.callbar .btn{flex:1}
 @media (min-width:860px){.callbar{display:none}footer{padding-bottom:28px}}
+.hero .wrap.herogrid{display:grid;gap:26px;align-items:center;padding-top:36px;padding-bottom:32px}
+@media (min-width:820px){.hero .wrap.herogrid{grid-template-columns:1.08fr .92fr;gap:34px}}
+.herotext>*:first-child{margin-top:0}.herotext .ctas{margin-top:4px}
+.herophoto{position:relative;border-radius:var(--r);overflow:hidden;box-shadow:0 20px 48px rgba(20,32,46,.22);aspect-ratio:16/10;background:var(--tint)}
+.herophoto img{width:100%;height:100%;object-fit:cover;display:block}
+.herophoto .credit{position:absolute;right:7px;bottom:6px;font:600 10px var(--bf);color:#fff;background:rgba(10,18,28,.52);padding:2px 7px;border-radius:7px;text-decoration:none;letter-spacing:.02em}
+.herophoto.sky{display:grid;place-items:end stretch;background:linear-gradient(180deg,var(--tint),color-mix(in srgb,var(--accent) 16%,var(--tint)))}
+.herophoto.sky svg{width:100%;height:auto;display:block}
+.photoband{position:relative;line-height:0;border-bottom:1px solid var(--line)}
+.photoband img{width:100%;height:clamp(180px,26vw,300px);object-fit:cover;display:block}
+.photoband .credit{position:absolute;right:8px;bottom:8px;font:600 10px var(--bf);color:#fff;background:rgba(10,18,28,.52);padding:2px 7px;border-radius:7px;text-decoration:none;line-height:1.4}
+.photocredit{font-size:12px;color:var(--muted);margin-top:10px}.photocredit a{color:var(--muted)}
 </style><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://eicrhavering.co.uk/#org","name":"DIY Inventory","email":"info@residentialrealtors.co.uk","telephone":"02070968136","url":"https://eicrhavering.co.uk/"},{"@type":"Service","name":"EICR in Havering","serviceType":"Electrical installation condition report","provider":{"@id":"https://eicrhavering.co.uk/#org"},"areaServed":{"@type":"AdministrativeArea","name":"Havering, London"},"offers":{"@type":"Offer","price":"120.00","priceCurrency":"GBP","url":"https://eicrhavering.co.uk/#book"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"My house has a detached garage with lights and sockets. Is that tested?","acceptedAnswer":{"@type":"Answer","text":"If the supply is fixed wiring, it forms part of the installation and is tested with the rest."}},{"@type":"Question","name":"I own one ex-council house in Harold Hill. Do I still need an EICR?","acceptedAnswer":{"@type":"Answer","text":"Yes. Any privately let home needs one at least every five years, however many properties you own."}},{"@type":"Question","name":"Does the new licensing scheme affect electrical reports?","acceptedAnswer":{"@type":"Answer","text":"Licensing arrived on 18 March 2026 in seven wards and for HMOs borough-wide. The council can ask for your report, and you must provide it within 7 days."}},{"@type":"Question","name":"Will the electrician need to turn the power off?","acceptedAnswer":{"@type":"Answer","text":"Yes, in short stages. We warn your tenant beforehand."}},{"@type":"Question","name":"How much does it cost?","acceptedAnswer":{"@type":"Answer","text":"£120 up to 4 bedrooms, £150 for 5 or more, with any repairs quoted separately."}},{"@type":"Question","name":"What if the result is unsatisfactory?","acceptedAnswer":{"@type":"Answer","text":"You get each fault coded and a quote, and written confirmation for tenant and council once the work is done."}}]}]}</script></head><body><div style="background:#111;color:#fff;font:600 14px system-ui;padding:8px 16px;text-align:center">Preview of eicrhavering.co.uk · not live yet · <a style="color:#ffd23f" href="/admin/microsites">all sites</a></div><header class="top"><div class="wrap"><a class="brand" href="/">Havering Electrical Reports</a><a class="btn alt" href="tel:02070968136">📞 <span class="num">020 7096 8136</span><span class="cl">Call</span></a></div></header>
 <main>
-<div class="hero"><div class="wrap">
+<div class="hero"><div class="wrap herogrid"><div class="herotext">
 <h1>EICR testing for Havering landlords</h1>
 <p class="lead">Garden-suburb houses in Gidea Park, former council homes in Harold Hill, new estates at Beam Park: our NICEIC-registered electricians test the wiring and email the EICR.</p>
 <p class="price">From £120<small>Studio to 4 bedrooms £120; 5 or more bedrooms £150. Any remedial work is quoted separately before it’s done.</small></p>
 <div class="ctas"><a class="btn main" href="#book">Book online</a><a class="btn alt" href="tel:02070968136">Call 020 7096 8136</a></div>
 <ul class="ticks"><li>NICEIC-registered, no. 619783000</li><li>£120 up to 4 bedrooms, £150 for larger homes</li><li>Report emailed, repairs only after your OK</li></ul>
-</div></div>
+</div><div class="herophoto sky"><svg viewBox="0 0 400 150" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Havering skyline"><g fill="#08456b" opacity=".9"><rect x="8" y="86" width="26" height="64"/><rect x="40" y="62" width="20" height="88"/><rect x="66" y="98" width="30" height="52"/><path d="M104 150V74l16-12 16 12v76z"/><rect x="146" y="54" width="22" height="96"/><rect x="174" y="88" width="34" height="62"/><rect x="214" y="40" width="18" height="110"/><rect x="238" y="70" width="26" height="80"/><path d="M270 150V92l20-10 20 10v58z"/><rect x="318" y="60" width="22" height="90"/><rect x="346" y="94" width="26" height="56"/><rect x="378" y="78" width="16" height="72"/></g><g fill="#ffd8a8"><circle cx="232" cy="34" r="7"/></g></svg></div></div></div>
 
 <section><div class="wrap grid two">
 <div><h2>Electrical safety for houses with gardens and garages</h2><p>Only about one Havering household in six rented privately in the 2021 Census, but that share grew over the decade, and many of those lets are whole houses with a full set of circuits. Each needs its wiring tested within five years of the last report.</p><p>Enter the postcode and bedrooms for your price. We arrange access, the electrician tests through the home, and you receive a report with a plain result. Remedial work, if any, is quoted first.</p></div>
@@ -119,6 +131,7 @@ days.innerHTML=h+'<label class="chip"><input type="radio" name="day" value="" ch
 function setWhen(){var a=f.querySelector('[name=day]:checked'),b=f.querySelector('[name=tod]:checked');when.value=[(a&&a.value)||'Any day',b&&b.value!=='any'?b.value:''].filter(Boolean).join(', ');}
 f.addEventListener('change',setWhen);setWhen();})();</script><footer><div class="wrap">
 <p><b>Havering Electrical Reports</b> is a booking service run by DIY Inventory, 28 Harper Road, London SE1 6AD. Email <a href="mailto:info@residentialrealtors.co.uk">info@residentialrealtors.co.uk</a>, phone <a href="tel:02070968136">020 7096 8136</a>. Inspections are carried out by qualified electricians (NICEIC registered, no. 619783000).</p>
-<p>The legal summary on this page is general information for landlords in England, not legal advice. <a href="/privacy/">Privacy</a> · © 2026 DIY Inventory</p></div></footer>
+<p>The legal summary on this page is general information for landlords in England, not legal advice. <a href="/privacy/">Privacy</a> · © 2026 DIY Inventory</p>
+</div></footer>
 <div class="callbar"><a class="btn alt" href="tel:02070968136">Call</a><a class="btn main" href="/#book">Book now</a></div>
 </body></html>
