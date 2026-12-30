@@ -45,6 +45,15 @@ and discovers the rest.
 Trustpilot — set up a free profile and invite real customers (e.g. in the finished-report email) to review. Never
 write or buy fake reviews. A handful of genuine reviews adds trust and a link.
 
+## The specific sector directories (named, Dec 2026)
+
+Work through these; progress tracker at the shared "Directory & citation submission tracker" page.
+- **Landlord trade directories** (your buyers browse these): Landlord Today → Inventories (landlordtoday.co.uk/trade-directory/inventories), Landlord Knowledge → Inventories (landlordknowledge.co.uk/landlord/services/inventories), Property118 (property118.com).
+- **Software/review directories** (what ChatGPT/Perplexity quote for "best inventory software"): Capterra, GetApp, G2, SaaSHub, AlternativeTo, Product Hunt, Crunchbase.
+- **Proptech directories/rankings**: Unissu (unissu.com), Beauhurst Top Proptech, BusinessCloud PropTech 50 (nominate).
+- **Review**: Trustpilot (invite real customers from the finished-report email; never fake reviews).
+- Not a fit: AIIC / APIP list inventory *clerks*, not tools — treat as a PR/partnership target, not a self-listing.
+
 ## Tracking
 After each listing, check your analytics → referrers over the next weeks to see which actually send visitors, and
 spend time on those. Many listings send little traffic directly but the backlink still helps Google — that's fine.
