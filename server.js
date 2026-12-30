@@ -650,7 +650,7 @@ try {
   void tiamTick;
 } catch (e) { console.error('tiam poster failed to start:', e.message); }
 // Previews of the landlord certificate microsites, owner only (microsites.js).
-require('./microsites')(app, { isOwner: reports.isOwner });
+require('./microsites')(app, { isOwner: reports.isOwner, REPORTS_DIR: reports.REPORTS_DIR });
 // Search & AI rankings and competitors for every project, weekly (hq/ranks.js): stored in REPORTS_DIR, owner's phone told.
 const hqRankModel = (process.env.HQ_RANKS_MODEL || ANTHROPIC_MODEL).trim();
 require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin', dataDir: reports.REPORTS_DIR,
