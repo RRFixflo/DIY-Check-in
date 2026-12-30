@@ -523,6 +523,9 @@ const floorplanPaths = payments.mount(app, { REPORTS_DIR: reports.REPORTS_DIR, r
 // Free landlord property report (EPC, sold prices, crime, flood, council, checklist; leads for the owner): propreport.js.
 const reportPaths = require('./propreport').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, renderPage, esc: escHtml, clientIp: reports.clientIp, limiter: reports.limiter,
   notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, isOwner: reports.isOwner, PUBLIC_BASE, track: analytics.track }).paths;
+// Damp & mould report (£99): a standalone guided report tenants/landlords make to raise damp & mould, with a Propchecks-style PDF: damp.js.
+const dampPaths = require('./damp').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, renderPage, clientIp: reports.clientIp, limiter: reports.limiter,
+  notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, isOwner: reports.isOwner, PUBLIC_BASE, track: analytics.track }).paths;
 // Mid-term inspections by a contractor, for the owner: a link from /admin, photos sorted into rooms by AI, a PDF report: inspections.js.
 require('./inspections').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, clientIp: reports.clientIp, limiter: reports.limiter,
   addAdminSection: reports.addAdminSection, PUBLIC_BASE, ai: anthropic ? { client: anthropic, model: ANTHROPIC_MODEL, Anthropic, DEFECTS, CLEANLINESS, extractJson,
@@ -534,7 +537,7 @@ const midtermPaths = require('./midterm').mount(app, { REPORTS_DIR: reports.REPO
 const comparePaths = require('./compare').mount(app, { renderPage, esc: escHtml, aiOn: () => !!anthropic }).paths;
 // Guides, room checklists (made from the app's own checklists), sitemap, robots.txt and IndexNow: seo.js.
 const seoMount = require('./seo').mount(app, { ROOT: __dirname, REPORTS_DIR: reports.REPORTS_DIR, renderPage, canonicalBase, PUBLIC_BASE, escHtml,
-  sitePaths: Object.values(SITE).map(pg => pg.path).concat(certPaths, landlordPaths, buyPaths, agentPaths, agentSeo.paths, selfLet.paths, clerkPaths, clerkSeo.paths, floorplanPaths, locationPaths, reportPaths, midtermPaths, costPaths, anthropic ? comparePaths : []), siteBodies: Object.values(SITE).map(pg => pg.body).concat(locMount.bodies),
+  sitePaths: Object.values(SITE).map(pg => pg.path).concat(certPaths, landlordPaths, buyPaths, agentPaths, agentSeo.paths, selfLet.paths, clerkPaths, clerkSeo.paths, floorplanPaths, locationPaths, reportPaths, dampPaths, midtermPaths, costPaths, anthropic ? comparePaths : []), siteBodies: Object.values(SITE).map(pg => pg.body).concat(locMount.bodies),
   faqBody: () => aiText(SITE.faq.body), aiOn: () => !!anthropic, llmsExtra: base => selfLet.llms(base) });
 feedback.attach(seoMount);   // /reviews joins the sitemap once a comment is approved
 // SEO autopilot: a weekly guide for letting agents and landlords with several properties, and titles tuned from Search Console.
