@@ -1666,7 +1666,7 @@ ${nav}`}
   @media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr)}.shell aside{position:sticky;top:0;z-index:5;height:auto;padding:10px 10px 8px}.shell aside .brand{padding:2px 4px 8px}.shell aside .foot{display:none}
   .shell aside nav{flex-direction:row;overflow-x:auto;gap:6px;scrollbar-width:none}.shell aside nav::-webkit-scrollbar{display:none}.shell aside nav a{flex:0 0 auto;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.08)}.shell aside nav a i{display:none}}`;
   const shellAside = active => `<aside><div class="brand"><img src="/icons/icon-192.png" alt="" width="28" height="28">DIY Inventory · Admin</div>
-<nav>${ADMIN_SECTIONS.map(([k, l, i]) => `<a href="/admin#${k}"${active === k ? ' class="on"' : ''}><i>${i}</i><span>${esc(l)}</span></a>`).join('')}<a href="/admin/analytics"${active === 'analytics' ? ' class="on"' : ''}><i>📈</i><span>Visits and sales</span></a></nav>
+<nav>${ADMIN_SECTIONS.map(([k, l, i]) => `<a href="/admin#${k}"${active === k ? ' class="on"' : ''}><i>${i}</i><span>${esc(l)}</span></a>`).join('')}<a href="/admin/analytics"${active === 'analytics' ? ' class="on"' : ''}><i>📈</i><span>Visits and sales</span></a><a href="/admin/microsites"${active === 'microsites' ? ' class="on"' : ''}><i>🌐</i><span>Microsites</span></a></nav>
 <div class="foot"><a class="primary" href="/app">Open the app</a><form method="post" action="/admin/logout"><button>Sign out</button></form></div></aside>`;
   const analytics = require('./analytics'); analytics.mountAdmin(app, { esc, requireAdmin, shell: { css: SHELL_CSS, aside: shellAside } });
 
@@ -1914,7 +1914,7 @@ ${rows ? '<ul>' + rows + '</ul>' : ''}</details>`;
     const fmt = d => new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
     const latest = reports.slice(0, 5).map(r => `<a href="#reports"><div><b>${esc(r.address || '—')}</b></div><span>${esc([r.inspectionType, fmt(r.receivedAt), notPaid(r) ? 'not paid yet' : ''].filter(Boolean).join(' · '))}</span></a>`).join('');
     const NAV = [['overview', 'Overview', '◎', attention.length], ['reports', 'Reports', '📄', 0]].concat(groups.map(g => [g.k, g.label, g.icon, g.secs.filter(x => x.fresh).length]));
-    const nav = NAV.map(([k, label, icon, n]) => `<a href="#${k}" data-k="${k}"><i>${icon}</i><span>${esc(label)}</span>${k === 'reports' ? `<em class="c">${reports.length}</em>` : n ? `<em>${n}</em>` : ''}</a>`).join('') + '<a href="/admin/analytics"><i>📈</i><span>Visits and sales</span></a>';
+    const nav = NAV.map(([k, label, icon, n]) => `<a href="#${k}" data-k="${k}"><i>${icon}</i><span>${esc(label)}</span>${k === 'reports' ? `<em class="c">${reports.length}</em>` : n ? `<em>${n}</em>` : ''}</a>`).join('') + '<a href="/admin/analytics"><i>📈</i><span>Visits and sales</span></a><a href="/admin/microsites"><i>🌐</i><span>Microsites</span></a>';
     res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Admin · DIY Inventory</title><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><link rel="icon" href="/icons/icon.svg" type="image/svg+xml"><meta name="apple-mobile-web-app-title" content="Admin">
 <style>
