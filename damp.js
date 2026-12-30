@@ -221,13 +221,37 @@ function mount(app, ctx) {
   // -------------------------------------------------------------------- landing page
   const LAND = '/damp-and-mould-report';
   app.get(LAND, (req, res) => {
-    const body = `<style>.steps3{display:grid;gap:16px;margin:12px 0 26px}@media(min-width:720px){.steps3{grid-template-columns:repeat(3,1fr)}}.steps3 .step{background:#fff;border:1px solid var(--line,#e4e8ee);border-radius:14px;padding:18px}.steps3 .step b{display:block;margin:0 0 6px}.fineprint{color:var(--muted,#5c6775);font-size:14px;margin:18px 0}.damp-ticks{list-style:none;padding:0;margin:8px 0 18px}.damp-ticks li{padding:4px 0 4px 26px;position:relative}.damp-ticks li:before{content:"✓";position:absolute;left:0;color:#9b7a4b;font-weight:800}</style>
+    const body = `<style>.steps3{display:grid;gap:16px;margin:12px 0 26px}@media(min-width:720px){.steps3{grid-template-columns:repeat(3,1fr)}}.steps3 .step{background:#fff;border:1px solid var(--line,#e4e8ee);border-radius:14px;padding:18px}.steps3 .step b{display:block;margin:0 0 6px}.fineprint{color:var(--muted,#5c6775);font-size:14px;margin:18px 0}.damp-ticks{list-style:none;padding:0;margin:8px 0 18px}.damp-ticks li{padding:4px 0 4px 26px;position:relative}.damp-ticks li:before{content:"✓";position:absolute;left:0;color:#9b7a4b;font-weight:800}
+.hero .wrap{grid-template-columns:.92fr 1.08fr!important;align-items:center!important}
+@media(max-width:820px){.hero .wrap{grid-template-columns:1fr!important}}
+.damp-copy h1{font-size:clamp(30px,3.4vw,46px)!important;line-height:1.06!important;letter-spacing:-.02em!important;margin:8px 0 14px!important}
+.damp-copy .lead{max-width:52ch}
+.damp-credit{grid-column:1/-1}
+.damp-shots{position:relative;min-height:430px}
+.damp-shots figure{margin:0;position:absolute;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 18px 44px rgba(20,28,45,.22);border:4px solid #fff}
+.damp-shots img{display:block;width:100%;height:100%;object-fit:cover}
+.damp-shots .s1{width:62%;left:0;top:0;aspect-ratio:4/3;z-index:2}
+.damp-shots .s2{width:50%;right:0;top:20%;aspect-ratio:4/3;z-index:3}
+.damp-shots .s3{width:54%;left:16%;bottom:0;aspect-ratio:4/3;z-index:1}
+.damp-shots figcaption{position:absolute;right:6px;bottom:6px;background:rgba(18,22,30,.72);color:#fff;font:600 10px/1 Inter,system-ui,sans-serif;padding:4px 6px;border-radius:5px;letter-spacing:.02em}
+.damp-shots .tag{position:absolute;z-index:4;top:7%;left:-4px;background:#b2493b;color:#fff;font:700 11px/1 Inter,sans-serif;padding:6px 10px;border-radius:7px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.damp-credit{color:var(--muted,#8a8578);font-size:11px;margin:16px 0 0}.damp-credit a{color:inherit}
+@media(max-width:820px){.damp-shots{min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:430px;margin:0 auto}.damp-shots figure{position:static!important;width:auto!important;inset:auto!important;aspect-ratio:4/3}.damp-shots .s1{grid-column:1/-1}.damp-shots .tag{top:10px;left:10px}}</style>
 <section class="hero masthead"><div class="wrap">
+<div class="damp-shots" aria-label="Examples of damp and mould in homes">
+<span class="tag">Severe</span>
+<figure class="s1"><img src="/damp/mould-bathroom.jpg" alt="Black mould along a bathroom ceiling corner" loading="eager" width="1024" height="768"><figcaption>12/11/2026 09:14</figcaption></figure>
+<figure class="s2"><img src="/damp/damp-wall.jpg" alt="Damp and mould spreading up a wall" loading="lazy" width="1024" height="768"><figcaption>12/11/2026 09:21</figcaption></figure>
+<figure class="s3"><img src="/damp/mould-ceiling.jpg" alt="Mould spots across a ceiling" loading="lazy" width="1024" height="768"><figcaption>12/11/2026 09:27</figcaption></figure>
+</div>
+<div class="damp-copy">
 <span class="kicker">Damp & mould · £${PRICE}, no VAT</span>
 <h1>Make a <em>damp &amp; mould report</em> that gets taken seriously</h1>
 <p class="lead">A dated, photographic report you fill in on your phone. Tenants use it to raise damp and mould with their landlord or agent; landlords use it to raise it with their freeholder or managing agent. It is <strong>made to be used as evidence</strong>, and it is addressed automatically to whoever is responsible.</p>
 <div class="cta"><a class="btn primary" href="${LAND}/new">Start your report</a><a class="btn ghost" href="#how">How it works</a></div>
 <p class="price-note">Free to fill in. £${PRICE} to download and send. No subscription, no VAT.</p>
+</div>
+<p class="damp-credit">Example photos: <a href="https://www.flickr.com/photos/89953410@N00/1779849027" rel="nofollow">sermoa</a>, <a href="https://www.flickr.com/photos/22327904@N05/3564681451" rel="nofollow">seishin17</a>, <a href="https://www.flickr.com/photos/14023865@N06/3419646308" rel="nofollow">stevefaeembra</a> · CC BY / BY-SA 2.0. The report uses your own photos.</p>
 </div></section>
 <section id="how" class="band"><div class="wrap">
 <h2>How it works</h2>
