@@ -399,8 +399,29 @@ function faqLd(body){
 }
 let seoOverride = pg => pg;   // seoauto.js: titles tuned from Search Console
 let popularAreas = () => '', popularUs = () => '';   // the home page's "Popular areas" (area hubs not in Google yet, most searched first)
+// Google shows about 60 characters of a title and 160 of a description: keep every page within that (SEO check, 29 Dec 2026:
+// 1,000+ pages had titles of 63–91 characters). The brand goes first, then the part after a question / colon / dash, then words at the end.
+function fitTitle(t){
+  t = String(t || '').trim(); const MAX = 62;
+  if (t.length <= MAX) return t;
+  t = t.replace(/\s*·\s*DIY Inventory$/, '');
+  if (t.length <= MAX) return t;
+  t = t.replace(/ and /g, ' & ');
+  if (t.length <= MAX) return t;
+  const cut = t.search(/\?|:\s|\s[—–-]\s|\s·\s/);
+  if (cut >= 30 && cut <= MAX) return t.slice(0, cut + (t[cut] === '?' ? 1 : 0)).trim();
+  const w = t.slice(0, MAX + 1).replace(/\s+\S*$/, '');
+  return w.replace(/[\s,;:·—–-]+$/, '');
+}
+function fitDesc(d){
+  d = String(d || '').replace(/\s+/g, ' ').trim();
+  if (d.length <= 165) return d;
+  const w = d.slice(0, 158).replace(/\s+\S*$/, '').replace(/[\s,;:·—–-]+$/, '');
+  return /[.!?]$/.test(w) ? w : w + '…';
+}
 function renderPage(pg, req, notice){
   pg = seoOverride(pg);
+  pg = Object.assign({}, pg, { title: fitTitle(pg.title), desc: fitDesc(pg.desc) });
   notice = notice || turnstile.retryNotice(req);   // back from a form whose security check failed
   const key = pg.key;
   // The home page's house photo follows the visitor's country (Cloudflare's header; ?country= to preview): a British brick house
@@ -473,6 +494,10 @@ const clerkPaths = require('./clerks').mount(app, { REPORTS_DIR: reports.REPORTS
   isOwner: reports.isOwner, PUBLIC_BASE, addAdminSection: reports.addAdminSection }).paths;
 // The owner's inbox for every email to @diyinventory.co.uk (Cloudflare Email Routing → cloudflare/inbox-worker.js → /api/inbound-email): inbox.js.
 require('./inbox').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_URL: PUBLIC_BASE });
+
+// Auto-drafted, editable replies to enquiries (agent/landlord, inventory-company, certificate bookings)
+// that learn from the owner's edits. Reads the enquiry files; writes only its own reply-learned/reply-sent.
+require('./replydraft').mount(app, { REPORTS_DIR: reports.REPORTS_DIR, isOwner: reports.isOwner, anthropic, ANTHROPIC_MODEL, AI_EFFORT, AI_FALLBACK, notify: reports.notifyOwner, addAdminSection: reports.addAdminSection, PUBLIC_BASE });
 // "Get my report" (/my-report): anyone types their email and is emailed the link to every paid report linked to it
 // (the email they gave in the app, the buyer's email, an agent link's email, copies sent). Same answer whether or not it matched.
 {
@@ -626,7 +651,11 @@ try {
 } catch (e) { console.error('tiam poster failed to start:', e.message); }
 // Previews of the landlord certificate microsites, owner only (microsites.js).
 require('./microsites')(app, { isOwner: reports.isOwner });
-require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin',
+// Search & AI rankings and competitors for every project, weekly (hq/ranks.js): stored in REPORTS_DIR, owner's phone told.
+const hqRankModel = (process.env.HQ_RANKS_MODEL || ANTHROPIC_MODEL).trim();
+require('./hq/hq')(app, { base: '/hq', isOwner: reports.isOwner, signIn: '/admin', dataDir: reports.REPORTS_DIR,
+  ai: anthropic ? { client: anthropic, model: hqRankModel, extra: { ...(/^claude-(opus|sonnet|fable|haiku)-5/.test(hqRankModel) ? { output_config: { effort: 'low' } } : {}) } } : null,
+  notify: (title, message) => reports.notifyOwner({ title, message, click: (PUBLIC_BASE || '') + '/hq', email: true }),
   feeds: { diy: process.env.DIY_FEED || 'http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/hq' }, links: [{ href: '/hq/tiam', label: 'Tiam Instagram' }, { href: '/admin/microsites', label: 'Microsites' }, { href: '/admin', label: 'DIY admin' }] });
 
 // Need help? from the app (email only: we answer by email). Goes in as a contact message (same checks, 5 per IP an
@@ -760,6 +789,9 @@ app.post('/api/access', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Rebuild a finished report into an editable copy when its online backup is gone (before reports.mount, so it
+// sits in front of /admin/reports/:id/edit; it only acts when there is no backup but the stored data remains).
+require('./reportedit').mount(app);
 reports.mount(app);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
@@ -779,6 +811,7 @@ const NOT_FOUND = { key: '', path: '/404', title: 'Page not found · DIY Invento
     <li><a href="/app">Start an inventory, check-in or check-out (free to start)</a></li>
     <li><a href="/guides">Guides for landlords and tenants</a></li>
     <li><a href="/inventory-template">Free inventory template (PDF and Word)</a></li>
+    <li><a href="/inventory-for-tenants">Inventory for tenants: checking in step by step</a></li>
     <li><a href="/checklists">Room-by-room checklists</a></li>
     <li><a href="/property-report">Free property report for any UK postcode</a></li>
     <li><a href="/landlords">Free landlord dashboard</a></li>

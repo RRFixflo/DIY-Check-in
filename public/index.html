@@ -948,6 +948,7 @@ const DOC_OPTIONS = ['Received','Not received','Not applicable'];
 function defaultProperty(){
   return {
     exterior: { photos: [] },
+    cleaning: { photos: [] },
     propertyType: '',
     documents: {},
     keys: [{ desc:'', action:'Released to tenant', photos: [] }],
@@ -1109,7 +1110,7 @@ async function restoreFromBackup(key){
   const s = d.state, have = new Set(d.photos || []);
   const app = document.getElementById('app');
   const lists = []; const pr = s.property || {};
-  lists.push(pr.exterior && pr.exterior.photos); (s.rooms || []).forEach(rm => { (rm.items || []).forEach(i => lists.push(i.photos)); lists.push(rm.extraPhotos); });
+  lists.push(pr.exterior && pr.exterior.photos); lists.push(pr.cleaning && pr.cleaning.photos); (s.rooms || []).forEach(rm => { (rm.items || []).forEach(i => lists.push(i.photos)); lists.push(rm.extraPhotos); });
   (pr.keys || []).forEach(k => lists.push(k.photos)); Object.values(pr.meters || {}).forEach(m => lists.push(m && m.photos));
   const photos = []; lists.forEach(l => (l || []).forEach(p => { if (p && p.id && have.has(String(p.id))) photos.push(p); }));
   let done = 0;
@@ -1126,6 +1127,7 @@ async function restoreFromBackup(key){
   // Photos that didn't come back are left out rather than shown broken.
   const keep = p => p && typeof p.dataUrl === 'string' && p.dataUrl.startsWith('data:image');
   if (pr.exterior) pr.exterior.photos = (pr.exterior.photos || []).filter(keep);
+  if (pr.cleaning) pr.cleaning.photos = (pr.cleaning.photos || []).filter(keep);
   (s.rooms || []).forEach(rm => { (rm.items || []).forEach(i => { i.photos = (i.photos || []).filter(keep); }); rm.extraPhotos = (rm.extraPhotos || []).filter(keep); });
   (pr.keys || []).forEach(k => { k.photos = (k.photos || []).filter(keep); }); Object.values(pr.meters || {}).forEach(m => { if (m) m.photos = (m.photos || []).filter(keep); });
   s.draftKey = key; s.cloudSent = photos.filter(keep).map(p => p.id);
@@ -1136,6 +1138,7 @@ function allPhotos(s){
   const out = [], add = l => (l || []).forEach(p => { if (p && p.id && p.dataUrl) out.push(p); });
   const pr = s.property || {};
   add(pr.exterior && pr.exterior.photos);
+  add(pr.cleaning && pr.cleaning.photos);
   (s.rooms || []).forEach(r => { (r.items || []).forEach(i => add(i.photos)); add(r.extraPhotos); });
   (pr.keys || []).forEach(k => add(k.photos));
   Object.values(pr.meters || {}).forEach(m => add(m && m.photos));
@@ -2541,6 +2544,7 @@ function normalizeProperty(saved){
   pr.keys = (Array.isArray(pr.keys) && pr.keys.length ? pr.keys : [{ desc:'', action:'Released to tenant' }])
     .map(k => Object.assign({ desc:'', action:'Released to tenant', photos: [] }, k, { photos: Array.isArray(k.photos) ? k.photos : [] }));
   pr.exterior = { photos: Array.isArray(pr.exterior && pr.exterior.photos) ? pr.exterior.photos : [] };
+  pr.cleaning = { photos: Array.isArray(pr.cleaning && pr.cleaning.photos) ? pr.cleaning.photos : [] };
   pr.documents = (pr.documents && typeof pr.documents === 'object') ? pr.documents : {};
   pr.propertyType = pr.propertyType || '';
   const base = defaultProperty().meters;
@@ -3370,6 +3374,7 @@ function buildReportHTML(s){
     </div>
   </div>
   ${roomsHtml}
+  ${(s.property && s.property.cleaning && s.property.cleaning.photos && s.property.cleaning.photos.length) ? `<section class="report-room"><h3>Cleaning receipt${s.property.cleaning.photos.length > 1 ? 's' : ''}</h3><p class="notes">Attached by the person completing this report as evidence of cleaning. Not verified by the inspector.</p><div class="report-photo-grid">${s.property.cleaning.photos.map(p => `<img src="${p.dataUrl}" alt="Cleaning receipt">`).join('')}</div></section>` : ''}
 </body></html>`;
 }
 /* ============================= PDF generation ============================= */
@@ -4274,6 +4279,18 @@ async function buildPdfBlob(s, onProgress, out){
   }
 
   /* ---------------------------------------------------------- declaration */
+  // Cleaning receipt(s) attached by the person doing the report — part of the report. Each is shown large,
+  // kept uncropped, linked to its full-size page and listed in the Index of photographs. Not date-stamped
+  // (a receipt carries its own date) and never verified by the inspector.
+  const cleaningPhotos = ((s.property && s.property.cleaning && s.property.cleaning.photos) || []).filter(p => p && p.dataUrl);
+  if (cleaningPhotos.length){
+    newSection('Cleaning receipt' + (cleaningPhotos.length > 1 ? 's' : ''));
+    set('normal', 9, C.inkSoft);
+    lines('Attached by the person completing this report as evidence of cleaning. Not verified by the inspector.', CW).forEach(ln => { doc.text(ln, M, y + 4); y += 4.6; });
+    y += 5;
+    await photoGrid(cleaningPhotos.map((p, i) => ({ area: 'Cleaning', ref: 'CR' + (i + 1), label: 'Cleaning receipt' + (cleaningPhotos.length > 1 ? ' ' + (i + 1) : ''), fullTitle: 'CLEANING RECEIPT' + (cleaningPhotos.length > 1 ? '  ·  ' + (i + 1) + ' OF ' + cleaningPhotos.length : ''), ts: p.ts || '', dataUrl: p.dataUrl })), 1);
+  }
+
   newSection('Declaration form');
   const signedDate = s.finalizedAt ? new Date(s.finalizedAt).toLocaleString(dLoc(), { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
   const detTested = (pr.detectors || []).every(d => d.tested === 'Yes') ? 'Yes' : 'See the detector page';
@@ -4485,6 +4502,7 @@ function reportData(s, photos){
     v: 1, type: m.inspectionType, ref: m.ref, address: m.address, country: m.country || '', date: m.date, createdAt: m.createdAt, finalizedAt: s.finalizedAt,
     inspectorName: m.inspectorName, signedBy: m.signedBy, bedrooms: m.bedrooms, bathrooms: m.bathrooms, furnishing: m.furnishing, managingAgent: m.managingAgent,
     exterior: ns(pr.exterior && pr.exterior.photos),
+    cleaning: ns(pr.cleaning && pr.cleaning.photos),
     rooms: s.rooms.map(r => ({ name: r.name, type: r.type, notes: r.notes || '', condition: r.condition || {}, extra: ns(r.extraPhotos),
       items: r.items.map(i => ({ label: i.label, custom: !!i.custom, mandatory: !!i.mandatory, notApplicable: !!i.notApplicable, gone: !!(i.notApplicable && (() => { const ei = earlierItem(s, r, i); return ei && !ei.notApplicable; })()), naReason: i.naReason || '', condition: i.condition || '', conditionNote: i.conditionNote || '', desc: i.desc || '', defects: i.defects || [], clean: i.clean || '', working: i.working || '', qty: i.qty || '', photos: ns(i.photos) })) })),
     keys: (pr.keys || []).map(k => ({ desc: k.desc || '', action: k.action || '', photos: ns(k.photos) })),
@@ -5629,6 +5647,85 @@ function renderDetails(){
   `;
 }
 
+/* Cleaning receipt (optional): the person doing the report attaches a receipt/invoice — a photo, a
+   screenshot, or a PDF — and it becomes part of the report. A PDF's pages are turned into images in the
+   browser (pdf.js) so they can be drawn into the report PDF. Receipts are never date-stamped. */
+function cleaningPhotos(){ state.property.cleaning = state.property.cleaning || { photos: [] }; return state.property.cleaning.photos; }
+function cleaningReviewHTML(){
+  const photos = cleaningPhotos();
+  return `
+      <div class="declaration-box" style="background:#fff">
+        <p style="margin-top:0"><strong>Cleaning receipt</strong> <span style="font-weight:400;color:var(--ink-faint)">(optional)</span></p>
+        <p class="room-count-hint" style="margin-top:0">Attach a cleaning receipt or invoice if you have one — a photo, a screenshot, or a PDF. It's added to the end of the report. A PDF's pages are added as images.</p>
+        ${photos.length ? `<div class="report-photo-grid" style="margin:8px 0">${photos.map(p => `<figure style="position:relative;margin:0"><img src="${p.dataUrl}" alt="Cleaning receipt" style="width:100%;border-radius:8px;display:block"><button type="button" class="btn btn-sm" style="position:absolute;top:4px;right:4px;background:rgba(255,255,255,.9)" onclick="removeCleaningPhoto('${p.id}')" aria-label="Remove">✕</button></figure>`).join('')}</div>` : ''}
+        <input type="file" id="cleaningInput" accept="image/*,application/pdf" multiple style="display:none" onchange="addCleaningFiles(this.files); this.value='';">
+        <button type="button" class="btn" id="cleaningAddBtn" onclick="document.getElementById('cleaningInput').click()">${photos.length ? '➕ Add another receipt' : '➕ Add a cleaning receipt'}</button>
+        <span id="cleaningStatus" class="room-count-hint" style="margin-left:8px"></span>
+      </div>`;
+}
+function cleaningSetStatus(t){ const el = document.getElementById('cleaningStatus'); if (el) el.textContent = t || ''; }
+function fileToDataUrl(file){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error || new Error('read')); fr.readAsDataURL(file); }); }
+let pdfJsPromise = null;
+function ensurePdfJs(){
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfJsPromise) return pdfJsPromise;
+  pdfJsPromise = new Promise(res => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload = () => { try { if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; } catch (e) {} res(window.pdfjsLib || null); };
+    sc.onerror = () => { pdfJsPromise = null; res(null); };
+    document.head.appendChild(sc);
+  });
+  return pdfJsPromise;
+}
+async function pdfToImages(file){
+  const lib = await ensurePdfJs();
+  if (!lib) return [];
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await lib.getDocument({ data }).promise;
+  const out = [], n = Math.min(pdf.numPages, 12);
+  for (let i = 1; i <= n; i++){
+    const page = await pdf.getPage(i);
+    const vp = page.getViewport({ scale: 2 });
+    const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push(await shrinkPhoto(canvas.toDataURL('image/jpeg', 0.9), 1600));
+    canvas.width = canvas.height = 0;
+  }
+  return out;
+}
+const newPhotoId = () => 'p' + Date.now() + Math.random().toString(36).slice(2, 7);
+async function addCleaningFiles(files){
+  files = Array.prototype.slice.call(files || []);
+  if (!files.length) return;
+  const list = cleaningPhotos();
+  let bad = 0;
+  for (const f of files){
+    try {
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name || '')){
+        cleaningSetStatus('Reading the PDF…');
+        const imgs = await pdfToImages(f);
+        if (!imgs.length){ bad++; continue; }
+        imgs.forEach(d => list.push({ id: newPhotoId(), ts: '', dataUrl: d }));
+      } else if (/^image\//i.test(f.type)){
+        cleaningSetStatus('Adding…');
+        const d = await shrinkPhoto(await fileToDataUrl(f), 1600);
+        list.push({ id: newPhotoId(), ts: '', dataUrl: d });
+      } else { bad++; }
+    } catch (e) { console.error('cleaning receipt failed', e); bad++; }
+  }
+  persist();
+  try { scheduleCloud(); } catch (e) {}
+  render();
+  if (bad) notice(bad === files.length ? 'That file couldn’t be added. Try a photo or a screenshot of the receipt.' : 'Some files couldn’t be added. A photo or screenshot of the receipt always works.');
+}
+function removeCleaningPhoto(id){
+  const c = state.property.cleaning; if (!c) return;
+  c.photos = (c.photos || []).filter(p => p.id !== id);
+  persist(); try { scheduleCloud(); } catch (e) {}
+  render();
+}
 function renderReview(){
   const allOk = state.rooms.every(roomIsComplete);
   const aiWarnings = countAiWarnings();
@@ -5656,6 +5753,8 @@ function renderReview(){
       </table>
 
       ${aiWarnings > 0 ? `<div class="hint-banner">The AI photo check flagged ${aiWarnings} photo${aiWarnings===1?'':'s'} that may not clearly match its checklist item. Tap into the relevant room to take a quick look — it's a helpful check, not always right.</div>` : ''}
+
+      ${cleaningReviewHTML()}
 
       <div class="declaration-box">
         <p>I confirm that this inventory report has been completed honestly and thoroughly, and represents an accurate and truthful record of the property's condition at the date and time shown above.</p>

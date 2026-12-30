@@ -1,0 +1,42 @@
+{
+ "name": "Clapham",
+ "neighborhoods": [
+  {
+   "name": "Clapham Common",
+   "homes": "Victorian terraces and mansion blocks around the Common"
+  },
+  {
+   "name": "Clapham Old Town",
+   "homes": "Georgian and Victorian houses, many split into flats"
+  },
+  {
+   "name": "Clapham North",
+   "homes": "converted terraced houses and purpose-built flats"
+  },
+  {
+   "name": "Clapham High Street",
+   "homes": "flats above shops and newer blocks"
+  },
+  {
+   "name": "Abbeville Village",
+   "homes": "Victorian terraces, often let as flat shares"
+  },
+  {
+   "name": "Northcote Road and Clapham Junction",
+   "homes": "Victorian terraces between the Commons"
+  }
+ ],
+ "housing": "Most Clapham renters live in flats: Victorian and Edwardian terraces converted into flats, mansion blocks and some newer buildings near the stations. Flat shares are very common, with young professionals moving in and out every year or two.",
+ "localRules": [],
+ "tenantHelp": [
+  {
+   "name": "Shelter",
+   "url": "https://england.shelter.org.uk/housing_advice/tenancy_deposits",
+   "what": "housing charity with free advice for renters in England"
+  }
+ ],
+ "climate": "Many Clapham homes are older converted houses: photograph walls, ceilings and window frames for damp and mould, check the boiler and hot water, and note the condition of shared hallways and stairs in a flat share.",
+ "universities": [],
+ "fact": "Clapham is split between Lambeth and Wandsworth councils, and each has its own rules for licensing rented homes and shared houses, so check the right council for the address.",
+ "checked": "December 2026"
+}

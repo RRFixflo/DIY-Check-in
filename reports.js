@@ -378,22 +378,26 @@ function saveMessage(req, b){
   d.list.push(m); if (d.list.length > 500) d.list = d.list.slice(-500);
   writeMessages(d);
   console.log('message received from ' + m.email);
-  if (NTFY_TOPIC) {
-    const body = { topic: NTFY_TOPIC, title: 'New message from ' + m.name, message: (m.topic ? m.topic + '\n' : '') + m.message.slice(0, 300), priority: 4, tags: ['envelope'] };
-    if (PUBLIC_URL) { body.click = PUBLIC_URL + '/admin#messages'; body.actions = [{ action: 'view', label: 'Open messages', url: body.click }]; }
-    fetch(NTFY_SERVER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) })
-      .then(r => { if (!r.ok) console.error('message alert failed: HTTP ' + r.status); }).catch(e => console.error('message alert failed:', e.message));
-  }
+  notifyOwner({ title: 'New message from ' + m.name, message: (m.topic ? m.topic + '\n' : '') + (m.email ? m.email + '\n' : '') + m.message.slice(0, 300), tags: ['envelope'], click: PUBLIC_URL ? PUBLIC_URL + '/admin#messages' : '', email: true });
   return { ok: true };
 }
 
 // A phone alert to the owner (ntfy), for anything other than a new report.
-function notifyOwner({ title, message, tags, click }){
-  if (!NTFY_TOPIC) return;
-  const body = { topic: NTFY_TOPIC, title: clip(title, 120), message: String(message || '').slice(0, 1000), priority: 4, tags: tags || [] };
-  if (click){ body.click = click; body.actions = [{ action: 'view', label: 'Open', url: click }]; }
-  fetch(NTFY_SERVER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) })
-    .then(r => { if (!r.ok) console.error('phone alert failed: HTTP ' + r.status); }).catch(e => console.error('phone alert failed:', e.message));
+function notifyOwner({ title, message, tags, click, email }){
+  if (NTFY_TOPIC) {
+    const body = { topic: NTFY_TOPIC, title: clip(title, 120), message: String(message || '').slice(0, 1000), priority: 4, tags: tags || [] };
+    if (click){ body.click = click; body.actions = [{ action: 'view', label: 'Open', url: click }]; }
+    fetch(NTFY_SERVER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) })
+      .then(r => { if (!r.ok) console.error('phone alert failed: HTTP ' + r.status); }).catch(e => console.error('phone alert failed:', e.message));
+  }
+  // Enquiries/leads (email: true) are also emailed to the owner at REPORT_TO_EMAIL, so nothing is missed if the phone alert is.
+  if (email && RESEND_API_KEY && REPORT_TO_EMAIL) {
+    const text = String(message || '') + (click ? '\n\nOpen in admin: ' + click : '');
+    fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: REPORT_FROM_EMAIL, to: [REPORT_TO_EMAIL], subject: clip(title, 120), text }) })
+      .then(r => { if (!r.ok) console.error('owner enquiry email failed: HTTP ' + r.status); }).catch(e => console.error('owner enquiry email failed:', e.message));
+  }
 }
 
 // Owner session: signed cookie diy_admin, good for a year on that device (until Sign out, or

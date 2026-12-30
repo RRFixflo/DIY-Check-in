@@ -21,6 +21,28 @@ const CATS = ['Inventories', 'Deposits and moving', 'Landlord rules', 'For letti
 const ROOM_NAMES = { bedroom: 'Bedroom', bathroom: 'Bathroom', kitchen: 'Kitchen', living: 'Living room', hallway: 'Hallway and entrance', garden: 'Garden and outdoor space', utility: 'Utility room', wc: 'Separate WC', other: 'Any other room' };
 const ROOM_SLUGS = { bedroom: 'bedroom', bathroom: 'bathroom', kitchen: 'kitchen', living: 'living-room', hallway: 'hallway', garden: 'garden', utility: 'utility-room', wc: 'wc', other: 'other-rooms' };
 
+// Extra practical detail for some room checklist pages: what to look at closely, and questions (FAQPage data).
+const ROOM_EXTRA = {
+  bathroom: {
+    look: [
+      ['Silicone sealant', 'Look along the bath, shower tray and basin. Note any black mould spots, gaps or peeling, and photograph them close up. Mould on sealant is one of the most common check-out arguments.'],
+      ['Grout and tiles', 'Note discoloured or missing grout and any cracked or chipped tiles, with the wall they are on.'],
+      ['Limescale', 'Check taps, the shower head, the shower screen and the toilet bowl. Record how much there is at the start, so the check-out can be compared fairly.'],
+      ['Bath, shower tray and basin', 'Look for chips in the enamel, scratches, stains and slow drains. Run the taps and the shower and note the water pressure and whether the water gets hot.'],
+      ['Toilet', 'Flush it, check the seat is secure and the cistern refills and stops. Look for cracks or stains.'],
+      ['Extractor fan and ventilation', 'Turn it on and check it runs. Note whether there is a window that opens. This matters if damp or mould appears later.'],
+      ['Under the basin and around the bath panel', 'Look for drips, water marks or swelling in the cupboard or panel, which can show an old leak.'],
+      ['Mirror, cabinet, towel rail and accessories', 'List each one, whether it works (heated rails, shaver points, lights) and any marks.'],
+    ],
+    faqs: [
+      ['What should a bathroom inventory include?', 'Every fitting and item: bath or shower, screen or curtain, basin, toilet, taps, tiles and grout, sealant, mirror and cabinet, extractor fan, lights, towel rail, flooring, door and window, each with its condition, how clean it is and dated photos.'],
+      ['Is mould on the sealant fair wear and tear?', 'It depends on what caused it and what it was like at check-in. Some discolouring over time is normal. Heavy mould where the fan was never used or the room was never aired may be treated differently. That is why the check-in should record the sealant clearly. General information, not legal advice.'],
+      ['How do I record limescale on an inventory?', 'Describe where it is and how much (light, moderate or heavy) and take a close-up photo of the taps, shower head and screen. At check-out the same photos can be compared.'],
+      ['Should I photograph the bathroom with the extractor fan on?', 'You don’t need to, but note in the inventory that you tested it and that it works. A short note like “extractor fan tested, working” is enough.'],
+    ],
+  },
+};
+
 // The app's checklists and tips, read from public/index.html.
 function appChecklists(root){
   const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
@@ -45,20 +67,26 @@ function mount(app, ctx){
 
   /* ---------------------------- room checklists ---------------------------- */
   const types = Object.keys(C.ROOM_TYPE_ITEMS);
+  const pdfRooms = require('./templates').ROOMS.map(([t]) => t).filter(t => (C.ROOM_TYPE_ITEMS[t] || []).length);
   const checklistPage = type => {
     const name = ROOM_NAMES[type] || type, items = C.ROOM_TYPE_ITEMS[type];
     const title = name === 'Any other room' ? 'Inventory checklist for any other room' : name + ' inventory checklist';
+    const titleTag = type === 'bathroom' ? 'Bathroom inventory checklist (free PDF)' : title;
     const body = head('Room checklist', title, `What to photograph and record in ${name === 'Any other room' ? 'any other room' : 'the ' + name.toLowerCase()} for a check-in, check-out or inspection report, with a photo tip for each item.`, ['All room checklists', '/checklists']) +
       `<section class="tight"><div class="wrap"><div class="card prose">
         <ol class="checklist-list">${items.map(it => `<li><strong>${escHtml(it)}</strong><span>${escHtml(C.photoTipFor(it))}</span></li>`).join('')}</ol>
         <h2>For each item, record</h2>
         <ul><li>Its condition: new, good, fair or poor.</li><li>A short description: colour, material, type.</li><li>Any marks or damage, and how clean it is.</li><li>Whether it works, for doors, windows, appliances and fittings.</li></ul>
         <p>Take at least ${C.MIN_PHOTOS} photos in every room, and at least one of each item. A wide shot first, then close-ups of anything worn or damaged.</p>
+        ${pdfRooms.includes(type) ? `<div class="tpl-dl"><div><b>Print this checklist</b><span>A free one-page PDF of the ${escHtml(name.toLowerCase())} items with columns for description, condition, cleanliness and photo numbers. No sign-up.</span></div><div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn primary" href="/templates/checklist-${ROOM_SLUGS[type]}.pdf?download=1">⬇ Download the ${escHtml(name.toLowerCase())} checklist (PDF)</a><a class="btn ghost" href="/inventory-template">Full inventory template (PDF and Word)</a></div></div>` : ''}
+        ${ROOM_EXTRA[type] ? `<h2>What to look at closely</h2><ul>${ROOM_EXTRA[type].look.map(([h, t]) => `<li><strong>${escHtml(h)}:</strong> ${escHtml(t)}</li>`).join('')}</ul><h2>Questions</h2><div class="faq">${ROOM_EXTRA[type].faqs.map(([q, a]) => `<details><summary>${escHtml(q)}</summary><p>${escHtml(a)}</p></details>`).join('')}</div>` : ''}
         <h2>Other rooms</h2><p>${types.filter(t => t !== type).map(t => `<a href="/checklists/${ROOM_SLUGS[t]}">${escHtml(ROOM_NAMES[t])}</a>`).join(' · ')}</p>
       </div></div></section>` + cta;
-    return { key: 'checklists', path: '/checklists/' + ROOM_SLUGS[type], title: title + ' · DIY Inventory', og: title, desc: `${title}: the ${items.length} items to photograph and record, with a photo tip for each. Free printable checklist for check-ins, check-outs and inspections.`, body,
+    return { key: 'checklists', path: '/checklists/' + ROOM_SLUGS[type], title: titleTag + ' · DIY Inventory', og: title, desc: `${title}: the ${items.length} items to photograph and record, with a photo tip for each. Free printable checklist for check-ins, check-outs and inspections.`, body,
+      head: '<style>.tpl-dl{border:2px solid var(--navy,#1B2E4B);border-radius:14px;padding:16px 18px;margin:18px 0;background:var(--paper,#F5EFE4)}.tpl-dl b{display:block;font-size:18px}.tpl-dl span{display:block;color:var(--ink-soft,#5A6475);margin-top:4px}.tpl-dl>div:last-child{margin:12px 0 0}</style>',
       jsonld: base => [crumbs(base, [['Home', '/'], ['Room checklists', '/checklists'], [name, '/checklists/' + ROOM_SLUGS[type]]]),
-        { '@type': 'ItemList', name: title, itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it, description: C.photoTipFor(it) })) }] };
+        { '@type': 'ItemList', name: title, itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it, description: C.photoTipFor(it) })) }]
+        .concat(ROOM_EXTRA[type] ? [{ '@type': 'FAQPage', mainEntity: ROOM_EXTRA[type].faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : []) };
   };
   const checklistIndex = () => ({ key: 'checklists', path: '/checklists', title: 'Room-by-room inventory checklists · DIY Inventory', og: 'Room-by-room inventory checklists', desc: 'Free room-by-room inventory checklists for check-ins, check-outs and inspections: what to photograph in every room, with photo tips.',
     body: head('Checklists', 'Room-by-room inventory checklists', 'What to photograph and record in every room, with a tip for each item. These are the same checklists the DIY Inventory app uses.') +
@@ -82,6 +110,7 @@ function mount(app, ctx){
       CATS.filter(c => GUIDES.some(g => g.cat === c)).map(c => `<section class="tight"><div class="wrap"><h2 style="margin:0 0 14px">${escHtml(c)}</h2><div class="timeline">${GUIDES.filter(g => g.cat === c).map(g => `<a class="card" style="display:block;text-decoration:none;color:inherit" href="/guides/${g.slug}"><h3 style="margin:0 0 6px">${escHtml(g.title)}</h3><p style="margin:0;color:var(--ink-soft)">${escHtml(g.desc)}</p></a>`).join('')}</div></div></section>`).join('') +
       `<section class="tight"><div class="wrap"><h2 style="margin:0 0 14px">Templates and checklists</h2><div class="timeline">
       <a class="card" style="display:block;text-decoration:none;color:inherit" href="/inventory-template"><h3 style="margin:0 0 6px">Free inventory template (PDF and Word)</h3><p style="margin:0;color:var(--ink-soft)">A room-by-room check-in inventory to print or edit, plus check-out and inspection templates.</p></a>
+      <a class="card" style="display:block;text-decoration:none;color:inherit" href="/inventory-for-tenants"><h3 style="margin:0 0 6px">Inventory for tenants: checking in step by step</h3><p style="margin:0;color:var(--ink-soft)">What to check on moving day, how to photograph it and how to send your comments.</p></a>
       <a class="card" style="display:block;text-decoration:none;color:inherit" href="/inventory-clerk"><h3 style="margin:0 0 6px">Inventory clerk, or do it yourself?</h3><p style="margin:0;color:var(--ink-soft)">What a clerk does and costs, and doing the inventory yourself for £29.99.</p></a>
       <a class="card" style="display:block;text-decoration:none;color:inherit" href="/checklists"><h3 style="margin:0 0 6px">Room-by-room inventory checklists</h3><p style="margin:0;color:var(--ink-soft)">What to photograph in every room, with a tip for each item.</p></a></div></div></section>` + cta,
     jsonld: base => [crumbs(base, [['Home', '/'], ['Guides', '/guides']])] });

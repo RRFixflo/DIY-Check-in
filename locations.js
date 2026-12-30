@@ -70,6 +70,8 @@ const PLACES = [
   ['kensington-and-chelsea', 'Kensington and Chelsea', 'West London', 'england', 51.499, -0.194, 'borough'],
   ['kingston-upon-thames', 'Kingston upon Thames', 'South West London', 'england', 51.412, -0.300, 'borough'],
   ['lambeth', 'Lambeth', 'South London', 'england', 51.460, -0.121, 'borough'],
+  // A London neighbourhood, not a borough (the Senior Property Manager asked to focus on Clapham and Clapham Common, 20 Dec 2026).
+  ['clapham', 'Clapham', 'South London', 'england', 51.4618, -0.1385, 'district'],
   ['lewisham', 'Lewisham', 'South East London', 'england', 51.445, -0.021, 'borough'],
   ['merton', 'Merton', 'South West London', 'england', 51.410, -0.188, 'borough'],
   ['newham', 'Newham', 'East London', 'england', 51.525, 0.035, 'borough'],
@@ -340,7 +342,8 @@ const STATES = {
 const R = d => d * Math.PI / 180;
 const dist = (a, b) => { const x = R(b.lon - a.lon) * Math.cos(R((a.lat + b.lat) / 2)), y = R(b.lat - a.lat); return Math.sqrt(x * x + y * y) * 6371; };
 const UKN = ['england', 'wales', 'scotland', 'ni'], same = (a, b) => UKN.includes(a.nation) ? UKN.includes(b.nation) : a.nation === b.nation;
-const nearest = (p, n) => PLACES.filter(q => q !== p && same(p, q) && (p.kind === 'borough' ? true : q.kind !== 'borough' || q.slug === 'london')).map(q => [q, dist(p, q)]).sort((a, b) => a[1] - b[1]).slice(0, n).map(x => x[0]);
+const inLondon = p => p.kind === 'borough' || p.kind === 'district';
+const nearest = (p, n) => PLACES.filter(q => q !== p && same(p, q) && (inLondon(p) ? true : q.kind !== 'borough' || q.slug === 'london')).map(q => [q, dist(p, q)]).sort((a, b) => a[1] - b[1]).slice(0, n).map(x => x[0]);
 
 function mount(app, { renderPage, escHtml, REPORTS_DIR }){
   const e = escHtml;
@@ -350,7 +353,7 @@ function mount(app, { renderPage, escHtml, REPORTS_DIR }){
   // The United States: /us, a page for every state with its security deposit law, and a move-in checklist: usa.js.
   const us = require('./usa').mount(app, { renderPage, escHtml, PLACES });
   const usState = p => p.nation === 'us' ? us.states.find(q => q.name === p.region) : null;
-  const where = p => p.kind === 'borough' ? (p.slug === 'city-of-london' ? 'the City of London' : p.name + ', London') : p.name;
+  const where = p => p.kind === 'district' ? p.name + ', London' : p.kind === 'borough' ? (p.slug === 'city-of-london' ? 'the City of London' : p.name + ', London') : p.name;
   // Local research for each city (content/cities/<slug>.json: neighbourhoods and their homes, the rental housing,
   // local rules with sources, where renters get help, what the climate means for an inspection, universities, a
   // local fact) and, for US cities, official figures from the Census Bureau fetched by the live server (uscensus.js).
@@ -461,7 +464,7 @@ ${p.slug === 'london' ? `<section id="boroughs" style="padding-top:8px"><div cla
       desc: st ? 'Move-in and move-out inspections in ' + place + ', ' + st.code.toUpperCase() + hoodsOf(p) + ', for renters and landlords: dated photos of every room, signed PDF report. Free to start.' : 'Do your own ' + N.thing + ' and ' + N.checkout + ' report in ' + w + ' on your phone: dated photos, every item’s condition, signed by both sides, ready instantly. £29.99 per report, free to start.', body,
       jsonld: base => [
         { '@type': 'Service', name: cap(N.report) + ' in ' + place, serviceType: 'Property inventory and inspection report', provider: { '@id': base + '/#org' },
-          areaServed: { '@type': p.kind === 'borough' ? 'AdministrativeArea' : 'City', name: place, containedInPlace: { '@type': 'Country', name: N.country } },
+          areaServed: { '@type': p.kind === 'borough' ? 'AdministrativeArea' : p.kind === 'district' ? 'Place' : 'City', name: place, containedInPlace: { '@type': 'Country', name: N.country } },
           offers: { '@type': 'Offer', price: '29.99', priceCurrency: 'GBP' } },
         { '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
         { '@type': 'BreadcrumbList', itemListElement: [['Home', '/'], ['Areas', BASE_PATH], [place, BASE_PATH + '/' + p.slug]].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: base + u })) },
@@ -474,8 +477,8 @@ ${p.slug === 'london' ? `<section id="boroughs" style="padding-top:8px"><div cla
     const by = k => PLACES.filter(k).sort((a, b) => a.name.replace(/^the /, '').localeCompare(b.name.replace(/^the /, '')));
     const body = `<div class="page-head"><div class="wrap"><span class="kicker">Worldwide</span><h1>Inventory and inspection reports, wherever you let</h1><p>DIY Inventory works anywhere in the world: do the check-in (or move-in inspection), inspections and check-out on your phone, for £29.99 a report. Pick your area for local information.</p></div></div>
 <section class="tight"><div class="wrap">
-${group('London boroughs', by(p => p.kind === 'borough'))}
-${group('England', by(p => p.nation === 'england' && p.kind !== 'borough' && !hubs.slugs.includes(p.slug)))}
+${group('London boroughs and areas', by(p => inLondon(p)))}
+${group('England', by(p => p.nation === 'england' && !inLondon(p) && !hubs.slugs.includes(p.slug)))}
 ${REGIONS.map(r => [r, hubs.areas.filter(a => !a.london && a.region === r).sort((a, b) => a.name.localeCompare(b.name))]).filter(([r, l]) => l.length).map(([r, l]) => group(r, l)).join('\n')}
 ${group('Wales', by(p => p.nation === 'wales'))}
 ${group('Scotland', by(p => p.nation === 'scotland'))}
