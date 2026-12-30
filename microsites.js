@@ -24,6 +24,8 @@ const rateTag = (area, svc) => {
 };
 // Full buy-worthiness scorecard (content/microsite-buyworth.json), shown on the admin page itself so the owner never needs an external link.
 let BUYWORTH = []; try { BUYWORTH = JSON.parse(fs.readFileSync(path.join(__dirname, 'content', 'microsite-buyworth.json'), 'utf8')); } catch (e) {}
+// Standalone sites (e.g. the damp & mould ones) that have a self-contained preview HTML in DIR (images inlined).
+let PREVIEWS = []; try { PREVIEWS = JSON.parse(fs.readFileSync(path.join(__dirname, 'microsites', 'damp-previews.json'), 'utf8')); } catch (e) {}
 // A one-click registrar search to actually register a domain (the owner buys it; this can't purchase for them). Namecheap deep-links the name.
 const buyUrl = (domain) => 'https://www.namecheap.com/domains/registration/results/?domain=' + encodeURIComponent(domain);
 const buyLink = (domain) => `<a href="${esc(buyUrl(domain))}" target="_blank" rel="noopener" style="font-weight:600">Buy ↗</a>`;
@@ -135,7 +137,7 @@ module.exports = function mount(app, opts) {
         : `<span class="tag" style="background:#fdecec;color:#b42318">● ${st.code ? 'HTTP ' + st.code : 'not reachable'}</span>`;
       return `<tr><td><b>${esc(s.name)}</b>${badge}<div style="font-size:13px;color:#55606e">${esc(s.domain)} · <code>utm_source=${esc(s.key)}</code></div></td>
 <td><b>${v.utm}</b> referral visit${v.utm === 1 ? '' : 's'} (30d)${v.ref ? '<div style="font-size:13px;color:#55606e">' + v.ref + ' by referrer host</div>' : ''}</td>
-<td>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}${s.repo ? ` · <a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">repo ↗</a>` : ''}</td></tr>`;
+<td>${PREVIEWS.includes(s.domain) ? `<a href="/admin/microsites/${esc(s.domain)}">Preview</a> · ` : ''}${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}${s.repo ? ` · <a href="https://github.com/${esc(s.repo)}" target="_blank" rel="noopener">repo ↗</a>` : ''}</td></tr>`;
     }).join('');
     return `<h2 style="margin:26px 0 6px;font-size:20px">Satellite SEO sites</h2>
 <p style="font-size:14px;color:#55606e;margin:0 0 8px">Small sites that funnel visitors into DIY Inventory with their own <code>utm_source</code>. The visit figures are real, from this site's analytics (last 30 days). A satellite shows “not reachable” until its domain is connected.</p>
@@ -165,7 +167,9 @@ ${buyworthSection()}</div></body></html>`);
     const d = String(req.params.domain || '').toLowerCase();
     if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) return next();
     const x = list().find((y) => y.domain === d);
-    if (!x) return next();
-    res.type('html').send(fs.readFileSync(path.join(DIR, x.domain + '.html'), 'utf8'));
+    if (!x && !PREVIEWS.includes(d)) return next();
+    const file = path.join(DIR, (x ? x.domain : d) + '.html');
+    if (!fs.existsSync(file)) return next();
+    res.type('html').send(fs.readFileSync(file, 'utf8'));
   });
 };
