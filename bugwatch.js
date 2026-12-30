@@ -85,23 +85,25 @@ function mount(app, ctx) {
   setInterval(dailyTick, 30 * 60 * 1000).unref();
   setTimeout(dailyTick, 90 * 1000).unref();
 
-  // Admin section
-  if (typeof ctx.addAdminSection === 'function') {
-    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    ctx.addAdminSection((req) => {
-      const since24 = Date.now() - 24 * 3600 * 1000, since7 = Date.now() - 7 * 24 * 3600 * 1000;
-      const in24 = st.events.filter((e) => e.at >= since24), in7 = st.events.filter((e) => e.at >= since7);
-      const se24 = in24.filter((e) => e.kind === 'server_error').length;
-      const open = se24 > 0;
-      const row = (e) => `<tr><td>${esc(new Date(e.at).toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${e.kind === 'server_error' ? '🔴 server error' : e.kind === 'dead_post' ? '🟠 form → dead URL' : '🟡 broken URL'}</td><td><code>${esc(e.method)} ${esc(e.path)}</code> → ${e.status}</td></tr>`;
-      const recent = in7.slice(0, 40);
-      return `<details id="bugwatch"${open ? ' open' : ''}><summary>🐞 Bug watch${se24 ? ' · ' + se24 + ' server error' + (se24 === 1 ? '' : 's') + ' in 24h' : in7.length ? ' · ' + in7.length + ' in 7d' : ' · all clear'}</summary>
+  // The /admin section HTML (used by addAdminSection on sites that have it, and attached to the middleware so
+  // sites with a custom admin can drop it into their own page via a small route).
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sectionHtml = () => {
+    const since24 = Date.now() - 24 * 3600 * 1000, since7 = Date.now() - 7 * 24 * 3600 * 1000;
+    const in24 = st.events.filter((e) => e.at >= since24), in7 = st.events.filter((e) => e.at >= since7);
+    const se24 = in24.filter((e) => e.kind === 'server_error').length;
+    const open = se24 > 0;
+    const row = (e) => `<tr><td>${esc(new Date(e.at).toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</td><td>${e.kind === 'server_error' ? '🔴 server error' : e.kind === 'dead_post' ? '🟠 form → dead URL' : '🟡 broken URL'}</td><td><code>${esc(e.method)} ${esc(e.path)}</code> → ${e.status}</td></tr>`;
+    const recent = in7.slice(0, 40);
+    return `<details id="bugwatch"${open ? ' open' : ''}><summary>🐞 Bug watch${se24 ? ' · ' + se24 + ' server error' + (se24 === 1 ? '' : 's') + ' in 24h' : in7.length ? ' · ' + in7.length + ' in 7d' : ' · all clear'}</summary>
 <p style="color:#55606e;font-size:14px;margin:6px 0">Watches every response for real bugs: server errors (5xx) and forms posting to a dead or broken URL (how a lost-lead bug shows up). You get an ntfy alert the moment a server error happens, and one summary a day if anything did. Bot scans to made-up URLs are logged but not alerted.</p>
 <p style="margin:6px 0"><b>Last 24h:</b> ${se24} server error${se24 === 1 ? '' : 's'} · <b>7 days:</b> ${in7.length} event${in7.length === 1 ? '' : 's'}${in7.length ? '' : ' — nothing to report'}</p>
 ${recent.length ? `<table><tr><th>When</th><th>Type</th><th>Request</th></tr>${recent.map(row).join('')}</table>` : '<p style="color:#1a7a40">✓ No bugs recorded in the last 7 days.</p>'}</details>`;
-    });
-  }
+  };
+  if (typeof ctx.addAdminSection === 'function') ctx.addAdminSection(sectionHtml);
 
+  mw.adminHtml = sectionHtml;
+  mw.counts = () => { const s = Date.now() - 24 * 3600 * 1000; const r = st.events.filter((e) => e.at >= s); return { errors24h: r.filter((e) => e.kind === 'server_error').length, events24h: r.length }; };
   return mw;
 }
 
