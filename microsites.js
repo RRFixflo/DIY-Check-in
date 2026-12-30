@@ -71,7 +71,12 @@ render();})();</script>`;
 // Satellite SEO sites that link into DIY Inventory with their own ?utm_source=<key>&utm_medium=referral.
 const SATELLITES = [
   { key: 'inventoryclerknearme', name: 'Inventory Clerk Near Me', domain: 'inventoryclerknearme.co.uk', url: '', repo: 'RRFixflo/inventoryclerknearme' },
-  { key: 'dampandmouldreport', name: 'Damp & Mould Report', domain: 'dampandmouldreport.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' }
+  { key: 'dampandmouldreport', name: 'Damp & Mould Report', domain: 'dampandmouldreport.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportlondon', name: 'Damp & Mould Report · London', domain: 'dampreportlondon.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportcroydon', name: 'Damp & Mould Report · Croydon', domain: 'dampreportcroydon.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportnewham', name: 'Damp & Mould Report · Newham', domain: 'dampreportnewham.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreporttowerhamlets', name: 'Damp & Mould Report · Tower Hamlets', domain: 'dampreporttowerhamlets.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' },
+  { key: 'dampreportlambeth', name: 'Damp & Mould Report · Lambeth', domain: 'dampreportlambeth.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' }
 ];
 const statusCache = {}; // url -> { ok, code, at }
 
