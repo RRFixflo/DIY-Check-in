@@ -246,6 +246,20 @@ function mount(app, ctx) {
 </ul>
 <p class="fineprint">This is a record you make yourself, to be used as evidence. It is <strong>not a professional damp survey</strong> and <strong>not legal advice</strong>. For advice on your situation, contact Citizens Advice, Shelter or a solicitor.</p>
 <div class="cta"><a class="btn primary" href="${LAND}/new">Start your report — £${PRICE}</a></div>
+</div></section>
+<section class="band" style="background:#faf7f2"><div class="wrap">
+<span class="kicker">Council or housing association tenant?</span>
+<h2>Awaab’s Law: your landlord has to act</h2>
+<p>If you rent from a council or a housing association in England, <strong>Awaab’s Law</strong> sets time limits for social landlords to investigate and fix damp and mould once it is reported — and the Housing Ombudsman can be asked to step in if they don’t. The hard part is proving you reported it, and when.</p>
+<p>That is exactly what this report gives you: a dated, photographic record of the damp and mould, room by room, addressed to your landlord. It puts the problem in writing with the date on it, so there is a clear record of when they were told and what they were told about.</p>
+<ul class="damp-ticks">
+<li>Dated photos of every affected room, so the timeline is clear</li>
+<li>Addressed to your landlord or managing agent, ready to send</li>
+<li>Notes health and vulnerable people in the home, which raise the priority</li>
+<li>A record you can give to the Housing Ombudsman or an adviser if it isn’t sorted</li>
+</ul>
+<p class="fineprint">Awaab’s Law and the exact timescales apply to social housing in England and are being rolled out in stages. This is general information, not legal advice — for your situation, speak to Citizens Advice, Shelter or your council’s environmental health team.</p>
+<div class="cta"><a class="btn primary" href="${LAND}/new">Start your report — £${PRICE}</a><a class="btn ghost" href="/contact">Ask us a question</a></div>
 </div></section>`;
     res.send(renderPage({ key: '', path: LAND, title: 'Damp & mould report — £' + PRICE + ' | DIY Inventory', desc: 'Make a dated, photographic damp and mould report on your phone. For tenants raising it with a landlord, and landlords raising it with a freeholder. £' + PRICE + ', no VAT. Made to be used as evidence.', body, jsonld: [{ '@context': 'https://schema.org', '@type': 'Product', name: 'Damp & mould report', description: 'A dated, photographic damp and mould report, prepared by the tenant or landlord and addressed to whoever is responsible.', offers: { '@type': 'Offer', price: PRICE.toFixed(2), priceCurrency: CURRENCY, url: (PUBLIC_BASE || '') + LAND } }] }, req));
   });
