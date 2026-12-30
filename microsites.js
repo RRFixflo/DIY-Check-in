@@ -70,7 +70,8 @@ render();})();</script>`;
 
 // Satellite SEO sites that link into DIY Inventory with their own ?utm_source=<key>&utm_medium=referral.
 const SATELLITES = [
-  { key: 'inventoryclerknearme', name: 'Inventory Clerk Near Me', domain: 'inventoryclerknearme.co.uk', url: '', repo: 'RRFixflo/inventoryclerknearme' }
+  { key: 'inventoryclerknearme', name: 'Inventory Clerk Near Me', domain: 'inventoryclerknearme.co.uk', url: '', repo: 'RRFixflo/inventoryclerknearme' },
+  { key: 'dampandmouldreport', name: 'Damp & Mould Report', domain: 'dampandmouldreport.co.uk', url: '', repo: 'RRFixflo/landlord-microsites' }
 ];
 const statusCache = {}; // url -> { ok, code, at }
 
