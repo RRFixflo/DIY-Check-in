@@ -130,6 +130,32 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
   }
 
   // ---- Writing, checked in code -----------------------------------------------------------------------------------
+  // A rotating creative angle per post, so every caption is shaped differently (the owner: "every single post should be unique in its own way").
+  const ANGLES = [
+    'Open with one vivid sensory detail - a texture, colour, aroma or sound - then say what it is.',
+    'Open with a short, friendly question to the reader.',
+    'Describe the moment of the first sip, bite or pour.',
+    'Write it as a warm, personal recommendation from the Tiam team ("we love...").',
+    'Keep it short and punchy: two or three tight lines, no filler.',
+    'Lead on what goes into it, using the menu\'s own wording.',
+    'Take a light, playful tone with a bit of character.',
+    'Name the mood or moment it suits (a treat, a pick-me-up, something to share).',
+    'Lead with the single best thing about it, then stop.',
+    'Write it as if telling a friend why they have to try it.',
+    'Paint the little ritual around it (the unwrapping, the stir, that first look).',
+    'Go straight in with the dish by name, then one honest line on why people come back for it.'
+  ];
+  function pickAngle(s){
+    const seen = (s.angles || []).slice(-6);
+    const pool = ANGLES.filter(a => !seen.includes(a));
+    const src = pool.length ? pool : ANGLES;
+    const a = src[Math.floor(Math.random() * src.length)];
+    s.angles = (s.angles || []).concat(a).slice(-20);
+    return a;
+  }
+  const lcase = x => String(x == null ? '' : x).toLowerCase().trim();
+  // First sentence of a caption, emoji stripped, lowercased - used to stop two posts opening the same way.
+  const openerOf = cap => lcase(String(cap || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\uFE0F]/gu, '').trim().split(/(?<=[.!?])\s+/)[0] || '').slice(0, 60);
   function check(o, recent, kind){
     const why = [], all = kind === 'reel' ? [o.caption, o.voiceover].concat((o.slides || []).map(x => x.text)) : [o.kicker, o.headline, o.sub, o.caption];
     for (const t of all) for (const [re, w] of BANNED) { const m = String(t || '').replace(/order on uber eats/ig, '').match(re); if (m) { why.push(w + ': remove the words "' + m[0] + '"'); break; } }
@@ -137,23 +163,26 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
       if (!Array.isArray(o.slides) || o.slides.length !== 4) why.push('needs exactly 4 slides');
       else o.slides.forEach((x, i) => { if (!x.text || x.text.length > 56) why.push('slide ' + (i + 1) + ' must be 1-56 characters'); });
       const w = String(o.voiceover || '').split(/\s+/).filter(Boolean).length; if (w < 22 || w > 42) why.push('voiceover must be 22-42 words');
-      if (recent.includes(String(o.slides && o.slides[0] && o.slides[0].text).toLowerCase())) why.push('first slide used before');
+      if (recent.heads.includes(lcase(o.slides && o.slides[0] && o.slides[0].text))) why.push('first slide used before - write a different opening line');
+      if (recent.openers.includes(openerOf(o.caption))) why.push('caption opens like a recent one - start it differently');
     } else {
       if (!o.kicker || o.kicker.length > 26) why.push('kicker 1-26 characters');
       if (!o.headline || o.headline.length < 8 || o.headline.length > 46) why.push('headline 8-46 characters');
       if (!o.sub || o.sub.length > 84) why.push('sub line up to 84 characters');
-      if (recent.includes(String(o.headline).toLowerCase())) why.push('headline used before');
+      if (recent.heads.includes(lcase(o.headline))) why.push('headline used before');
+      if (recent.kickers.includes(lcase(o.kicker))) why.push('kicker used before - write a different one');
+      if (recent.openers.includes(openerOf(o.caption))) why.push('caption opens like a recent one - start it differently');
     }
     const c = String(o.caption || ''); if (c.length < 60 || c.length > 650) why.push('caption 60-650 characters'); if (/#/.test(c)) why.push('no hashtags in the caption');
     if (!/order on uber eats/i.test(c)) why.push('caption must end with "Order on Uber Eats"');
     return why;
   }
   const RULES = `RULES: British English, warm and appetising, plain words, no hype. Write ONLY about what the photo(s) show; use the menu's own wording for a dish (never invent ingredients, dishes or flavours). Never mention prices, money, deals, offers, discounts or anything free. Never mention the café's address, street, area or postcode, and never say "visit us", "pop in", "come down" or similar (the owner's rule). No superlatives (best, finest, number one), no awards, no health claims, no other companies' names. Write as the café talking about its own food and drinks: never mention "the photo", "the picture", "in the shot" or what can be "spotted". Never mention days, times of day (morning, breakfast time, late night), opening hours or weekends. Only name a dish you can clearly see; anything else in the picture is left out rather than guessed. The call to action is always ordering on Uber Eats: the caption's last line is exactly "Order on Uber Eats 👉 link in bio". 1-3 emoji in the caption, no hashtags.`;
-  async function writePost(photo, recent){
+  async function writePost(photo, recent, angle){
     const dish = await verifiedDish(photo.id, photo.dish);
     const item = MENU.find(m => m.name === dish);
     const content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await small(path.join(LIB, photo.id + '.jpg'), 768) } },
-      { type: 'text', text: `Write one Instagram post for Tiam (@tiamlondon), a London café and restaurant: bubble tea, specialty coffee and lattes, halal smash burgers, milk cakes and waffles.\nThe post uses this photo. ${item ? `It shows "${item.name}" from the menu: ${item.desc}` : 'It shows: ' + (photo.what || 'something from the menu') + '. If you can\'t tell exactly which menu item it is, describe it generally (e.g. "our bubble teas") rather than naming one.'}\n\n${RULES}\nAvoid these recent headlines:\n${recent.slice(-40).map(h => '- ' + h).join('\n') || '- (none)'}\n\nReply as JSON: {"kicker":"2-3 words in capitals, e.g. NEW FAVOURITE","headline":"8-46 characters, the big line","sub":"one line up to 84 characters","caption":"50-110 words ending with the line Order on Uber Eats 👉 link in bio"}` }];
+      { type: 'text', text: `Write one Instagram post for Tiam (@tiamlondon), a London café and restaurant: bubble tea, specialty coffee and lattes, halal smash burgers, milk cakes and waffles.\nThe post uses this photo. ${item ? `It shows "${item.name}" from the menu: ${item.desc}` : 'It shows: ' + (photo.what || 'something from the menu') + '. If you can\'t tell exactly which menu item it is, describe it generally (e.g. "our bubble teas") rather than naming one.'}\n\nAngle for THIS post - shape the whole caption around it so it reads differently from recent posts: ${angle}\n\n${RULES}\nWrite a fresh caption in your own words; do not reuse the structure, opening line or phrasing of recent posts.\nAvoid these recent headlines:\n${recent.heads.slice(-40).map(h => '- ' + h).join('\n') || '- (none)'}\nAvoid these recent kickers - write a clearly different one:\n${recent.kickers.slice(-20).map(h => '- ' + h).join('\n') || '- (none)'}\nDo not open the caption like any of these recent openings:\n${recent.openers.slice(-20).map(h => '- ' + h).join('\n') || '- (none)'}\n\nReply as JSON: {"kicker":"2-4 words in capitals that suit this post, different from the recent kickers above","headline":"8-46 characters, the big line","sub":"one line up to 84 characters","caption":"50-110 words, following the angle above, ending with the line Order on Uber Eats 👉 link in bio"}` }];
     const schema = { type: 'object', additionalProperties: false, required: ['kicker', 'headline', 'sub', 'caption'], properties: { kicker: { type: 'string' }, headline: { type: 'string' }, sub: { type: 'string' }, caption: { type: 'string' } } };
     let o = await claude(content, schema), why = check(o, recent, 'post');
     if (why.length) { content.push({ type: 'text', text: 'Your last reply was refused: ' + why.join('; ') + '. Fix every point.' }); o = await claude(content, schema); why = check(o, recent, 'post'); }
@@ -167,10 +196,10 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
     const keep = body.split(/(?<=[.!?])\s+/).filter(x => !BANNED.some(([re]) => re.test(x)));
     return Object.assign({}, o, { caption: (keep.join(' ').trim() + '\n\n' + (tail || 'Order on Uber Eats 👉 link in bio')).trim() });
   }
-  async function writeReel(photos, recent){
+  async function writeReel(photos, recent, angle){
     const content = [];
     for (let i = 0; i < photos.length; i++) { const dish = await verifiedDish(photos[i].id, photos[i].dish); const it = MENU.find(m => m.name === dish); content.push({ type: 'text', text: `Slide ${i + 1} photo${it ? ` (menu: "${it.name}": ${it.desc})` : photos[i].what ? ' (' + photos[i].what + ')' : ''}:` }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await small(path.join(LIB, photos[i].id + '.jpg')) } }); }
-    content.push({ type: 'text', text: `Write a short 4-slide Instagram Reel for Tiam (@tiamlondon), a London café: bubble tea, coffee and lattes, halal smash burgers, desserts. Slide n is shown over photo n and its words must be about photo n only (a dish named on a slide must be the one in that slide's photo; if unsure, describe it generally, e.g. "Our milk teas"). Slide 1 is a hook about photo 1, slides 2-3 are about photos 2-3, slide 4 closes with "Order on Uber Eats".\n\n${RULES}\nAvoid these recent first lines:\n${recent.slice(-40).map(h => '- ' + h).join('\n') || '- (none)'}\n\nReply as JSON: {"slides":[{"text":"up to 56 characters"} x4],"voiceover":"22-42 spoken words, warm and natural, no emoji, ending by saying they can order on Uber Eats","caption":"40-100 words ending with the line Order on Uber Eats 👉 link in bio"}` });
+    content.push({ type: 'text', text: `Write a short 4-slide Instagram Reel for Tiam (@tiamlondon), a London café: bubble tea, coffee and lattes, halal smash burgers, desserts. Slide n is shown over photo n and its words must be about photo n only (a dish named on a slide must be the one in that slide's photo; if unsure, describe it generally, e.g. "Our milk teas"). Slide 1 is a hook about photo 1, slides 2-3 are about photos 2-3, slide 4 closes with "Order on Uber Eats".\n\nAngle for THIS reel - shape it so it reads differently from recent ones: ${angle}\n\n${RULES}\nWrite fresh wording; do not reuse the structure, opening line or phrasing of recent reels.\nAvoid these recent first lines:\n${recent.heads.slice(-40).map(h => '- ' + h).join('\n') || '- (none)'}\nDo not open the caption like any of these recent openings:\n${recent.openers.slice(-20).map(h => '- ' + h).join('\n') || '- (none)'}\n\nReply as JSON: {"slides":[{"text":"up to 56 characters"} x4],"voiceover":"22-42 spoken words, warm and natural, no emoji, ending by saying they can order on Uber Eats","caption":"40-100 words ending with the line Order on Uber Eats 👉 link in bio"}` });
     const schema = { type: 'object', additionalProperties: false, required: ['slides', 'voiceover', 'caption'], properties: { slides: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } } }, voiceover: { type: 'string' }, caption: { type: 'string' } } };
     let o = await claude(content, schema), why = check(o, recent, 'reel');
     if (why.length) { content.push({ type: 'text', text: 'Your last reply was refused: ' + why.join('; ') + '. Fix every point.' }); o = await claude(content, schema); why = check(o, recent, 'reel'); }
@@ -237,25 +266,30 @@ function mount(app, { dataDir, isAdmin, sameOrigin, notify, ai, layout, route = 
 
   async function make(kind){
     if (!ai) throw new Error('the AI is off (ANTHROPIC_API_KEY)');
-    const s = read(), recent = (s.headlines || []).map(h => String(h).toLowerCase());
+    const s = read();
+    const recent = { heads: (s.headlines || []).map(lcase), kickers: (s.kickers || []).map(lcase), openers: (s.openers || []).map(lcase) };
+    const angle = pickAngle(s);
     const id = new Date().toISOString().slice(0, 10) + '-' + crypto.randomBytes(3).toString('hex');
     if (kind === 'reel') {
       const kinds = ['drink', 'dessert', 'food'], k = kinds[(s.reelTurn || 0) % 3]; s.reelTurn = (s.reelTurn || 0) + 1;
       const photos = pick(s, 4, k); if (photos.length < 4) throw new Error('not enough checked photos yet');
-      const o = await writeReel(photos, recent), m = maker(photos.map(p => path.join(LIB, p.id + '.jpg')));
+      const o = await writeReel(photos, recent, angle), m = maker(photos.map(p => path.join(LIB, p.id + '.jpg')));
       fs.mkdirSync(m.DIR, { recursive: true });
       let voice = null; try { voice = await m.speak(o.voiceover); } catch (e) { s.voiceError = e.message; }
       const order = { photoUsed: Object.fromEntries(photos.map((p, i) => [path.join(LIB, p.id + '.jpg'), new Date(Date.UTC(2000, 0, 1 + i)).toISOString()])) };   // slide n gets photo n (the maker takes the least recently used first)
       await m.renderReel({ slides: o.slides.map(x => ({ text: x.text, pill: 'Order on Uber Eats' })), voice }, order, path.join(m.DIR, id + '.mp4'));
-      s.headlines = (s.headlines || []).concat(o.slides[0].text).slice(-120); write(s);
+      s.headlines = (s.headlines || []).concat(o.slides[0].text).slice(-120);
+      s.openers = (s.openers || []).concat(openerOf(o.caption)).slice(-60); write(s);
       return { kind, media: id + '.mp4', cover: id + '-cover.jpg', caption: o.caption.trim() + (voice ? '\n\nVoiceover: AI-generated voice.' : '') + '\n\n' + TAGS, headline: o.slides[0].text, photos: photos.map(p => p.id) };
     }
     const [photo] = pick(s, 1); if (!photo) throw new Error('no checked photos yet');
-    const o = await writePost(photo, recent), m = maker([path.join(LIB, photo.id + '.jpg')]);
+    const o = await writePost(photo, recent, angle), m = maker([path.join(LIB, photo.id + '.jpg')]);
     fs.mkdirSync(m.DIR, { recursive: true });
     s.layout = ((s.layout || 0) + 1) % 2;
     await drawPost(path.join(LIB, photo.id + '.jpg'), o, s.layout, path.join(m.DIR, id + '.jpg'));
-    s.headlines = (s.headlines || []).concat(o.headline).slice(-120); write(s);
+    s.headlines = (s.headlines || []).concat(o.headline).slice(-120);
+    s.kickers = (s.kickers || []).concat(o.kicker).slice(-40);
+    s.openers = (s.openers || []).concat(openerOf(o.caption)).slice(-60); write(s);
     return { kind, media: id + '.jpg', caption: o.caption.trim() + '\n\n' + TAGS, headline: o.headline, photos: [photo.id] };
   }
   const MADE = path.join(DIR, 'social', 'made');
