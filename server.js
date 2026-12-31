@@ -359,7 +359,7 @@ for (const [key, pg] of Object.entries(SITE)) pg.body = fs.readFileSync(path.joi
 const aiText = t => anthropic ? t.replace(/<!--NOAI-->[\s\S]*?<!--\/NOAI-->/g, '').replace(/<!--\/?AI-->/g, '') : t.replace(/<!--AI-->[\s\S]*?<!--\/AI-->/g, '').replace(/<!--\/?NOAI-->/g, '');
 SITE.faq.jsonld = () => faqLd(aiText(SITE.faq.body));
 SITE.home.jsonld = base => [{ '@type': 'SoftwareApplication', name: 'DIY Inventory', url: base + '/', applicationCategory: 'BusinessApplication', operatingSystem: 'Any (works in the phone’s web browser)',
-  description: DESC, offers: { '@type': 'Offer', price: '29.99', priceCurrency: 'GBP', description: 'One report: £29.99, paid when the finished report is downloaded. Free to start.' }, publisher: { '@id': base + '/#org' } }].concat(faqLd(aiText(SITE.home.body)));
+  description: DESC, offers: { '@type': 'Offer', price: '29.99', priceCurrency: 'GBP', availability: 'https://schema.org/InStock', url: base + '/buy', description: 'One report: £29.99, paid when the finished report is downloaded. Free to start.' }, publisher: { '@id': base + '/#org' } }].concat(faqLd(aiText(SITE.home.body)));
 const siteBase = req => { const host = String(req.headers.host || ''); return (/^(localhost|127\.|\[::1\])/.test(host) ? 'http://' : 'https://') + host; };
 const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // The site's public address: PUBLIC_URL (e.g. your own domain), else Railway's, else this request's host.

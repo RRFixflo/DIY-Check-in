@@ -48,7 +48,7 @@ function mount(app, ctx){
   const handler = (req, res) => res.type('html').send(ctx.renderPage({ key: '', path: page.path, title: page.title, desc: page.desc, og: 'Do your own inventory · £29.99', body,
     head: '<meta name="robots" content="noindex, follow"><style>' + CSS + '</style>',
     jsonld: base => [
-      { '@type': 'Product', name: 'DIY Inventory report', description: page.desc, brand: { '@id': base + '/#org' }, offers: { '@type': 'Offer', price: '29.99', priceCurrency: 'GBP', availability: 'https://schema.org/InStock', url: base + '/buy', seller: { '@id': base + '/#org' } } },
+      { '@type': 'Product', name: 'DIY Inventory report', description: page.desc, brand: { '@id': base + '/#org' }, image: base + '/img/report-p1.jpg', offers: { '@type': 'Offer', price: '29.99', priceCurrency: 'GBP', availability: 'https://schema.org/InStock', url: base + '/buy', seller: { '@id': base + '/#org' } } },
       { '@type': 'FAQPage', mainEntity: FAQS.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] }, req));
   app.get(['/inventory-app', '/inventory-app/', '/do-your-own-inventory', '/do-your-own-inventory/'], handler);
   return { paths: [] };   // NOT in the sitemap on purpose: this page is for paid ads, not organic search
