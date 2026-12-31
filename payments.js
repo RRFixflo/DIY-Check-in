@@ -234,7 +234,7 @@ function mount(app, ctx){
 
   const ld = base => [{ '@type': 'Product', '@id': base + '/floor-plan#product', name: 'Floor plan', category: 'Property floor plan',
     description: 'A clean, measured floor plan of a property: every room with its size, the floor area of each floor and the total, as a PDF and a picture. Drawn on your phone from the room sizes you type in.',
-    brand: { '@id': base + '/#org' }, image: base + '/floor-plan/sample.svg',
+    brand: { '@id': base + '/#org' }, image: base + '/img/og.jpg',
     offers: { '@type': 'Offer', price: PRICE.toFixed(2), priceCurrency: CURRENCY, availability: 'https://schema.org/InStock', url: base + '/floor-plan', seller: { '@id': base + '/#org' } } }];
   const tick = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   const pageBody = `<div class="page-head"><div class="wrap"><span class="kicker">Floor plans</span><h1>A clear, measured floor plan, drawn on your phone.</h1>

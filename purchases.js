@@ -292,7 +292,7 @@ function mount(app, ctx){
     return renderPage({ key: 'buy', noUsd: true, path: '/buy', title: 'Buy a report · ' + PRICE_TEXT + ' · DIY Inventory', og: 'Buy a DIY Inventory report · ' + PRICE_TEXT,
       desc: 'Buy one DIY Inventory report for ' + PRICE_TEXT + ': a check-in, check-out or inspection done on your phone. Use it yourself or send the link to your tenant.',
       body, head: head + (forTenant || fromApp || o.notice ? '<meta name="robots" content="noindex, follow">' : ''),
-      jsonld: base => [{ '@type': 'Product', name: 'DIY Inventory report', description: 'One property inventory report: a check-in, check-out or inspection, done on your phone, with a PDF report.', brand: { '@id': base + '/#org' },
+      jsonld: base => [{ '@type': 'Product', name: 'DIY Inventory report', description: 'One property inventory report: a check-in, check-out or inspection, done on your phone, with a PDF report.', brand: { '@id': base + '/#org' }, image: base + '/img/report-p1.jpg',
         offers: { '@type': 'Offer', price: PRICE.toFixed(2), priceCurrency: 'GBP', availability: 'https://schema.org/InStock', url: base + '/buy', seller: { '@id': base + '/#org' } } }] }, req, o.notice);
   }
   function packDonePage(req, rec){
