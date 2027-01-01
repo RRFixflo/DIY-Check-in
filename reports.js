@@ -378,21 +378,25 @@ function saveMessage(req, b){
   d.list.push(m); if (d.list.length > 500) d.list = d.list.slice(-500);
   writeMessages(d);
   console.log('message received from ' + m.email);
-  notifyOwner({ title: 'New message from ' + m.name, message: (m.topic ? m.topic + '\n' : '') + (m.email ? m.email + '\n' : '') + m.message.slice(0, 300), tags: ['envelope'], click: PUBLIC_URL ? PUBLIC_URL + '/admin#messages' : '', email: true });
+  notifyOwner({ title: 'New message from ' + m.name, message: (m.topic ? m.topic + '\n' : '') + (m.email ? m.email + '\n' : '') + m.message.slice(0, 300), tags: ['envelope'], click: PUBLIC_URL ? PUBLIC_URL + '/admin#messages' : '', email: true, origin: m.origin });
   return { ok: true };
 }
 
 // A phone alert to the owner (ntfy), for anything other than a new report.
-function notifyOwner({ title, message, tags, click, email }){
+function notifyOwner({ title, message, tags, click, email, origin }){
+  // When a lead carries an origin, the phone alert gets a one-line source and the email gets the full "How they
+  // found us" block — so every lead email shows the whole journey, like the sale email.
+  const src = origin ? (() => { try { return require('./origin'); } catch (e) { return null; } })() : null;
   if (NTFY_TOPIC) {
-    const body = { topic: NTFY_TOPIC, title: clip(title, 120), message: String(message || '').slice(0, 1000), priority: 4, tags: tags || [] };
+    const pushMsg = String(message || '') + (src ? '\n📍 ' + src.line(origin) : '');
+    const body = { topic: NTFY_TOPIC, title: clip(title, 120), message: pushMsg.slice(0, 1000), priority: 4, tags: tags || [] };
     if (click){ body.click = click; body.actions = [{ action: 'view', label: 'Open', url: click }]; }
     fetch(NTFY_SERVER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) })
       .then(r => { if (!r.ok) console.error('phone alert failed: HTTP ' + r.status); }).catch(e => console.error('phone alert failed:', e.message));
   }
   // Enquiries/leads (email: true) are also emailed to the owner at REPORT_TO_EMAIL, so nothing is missed if the phone alert is.
   if (email && RESEND_API_KEY && REPORT_TO_EMAIL) {
-    const text = String(message || '') + (click ? '\n\nOpen in admin: ' + click : '');
+    const text = String(message || '') + (src ? '\n\n' + src.block(origin) : '') + (click ? '\n\nOpen in admin: ' + click : '');
     fetch((process.env.RESEND_API_BASE || 'https://api.resend.com').replace(/\/+$/, '') + '/emails', { method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { Authorization: 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ from: REPORT_FROM_EMAIL, to: [REPORT_TO_EMAIL], subject: clip(title, 120), text }) })

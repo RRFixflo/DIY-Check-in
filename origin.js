@@ -126,10 +126,10 @@ function block(o){
   if (o.microsite) L.push('Microsite: ' + o.microsite);
   if (o.referrer && o.channel !== 'Direct') L.push('Referring site: ' + o.referrer);
   if (o.landing) L.push('First page they landed on: ' + path(o.landing));
-  if (o.here && path(o.here) !== path(o.landing || '')) L.push('Page they bought on: ' + path(o.here));
+  if (o.here && path(o.here) !== path(o.landing || '')) L.push('Page they acted on: ' + path(o.here));
   if (o.trail && o.trail.length > 1) L.push('Pages they viewed (' + (o.pages || o.trail.length) + '): ' + o.trail.map(path).join(' → '));
   else if (o.pages) L.push('Pages viewed: ' + o.pages);
-  if (o.secs) L.push('Time on the site before buying: ' + dur(o.secs));
+  if (o.secs) L.push('Time on the site before this: ' + dur(o.secs));
   if (o.device) L.push('Device: ' + o.device);
   if (o.place) L.push('Location: ' + [o.place.city, o.place.region, o.place.postcode, o.place.country].filter(Boolean).map(fx).join(', '));
   return 'How they found us:\n' + L.map(s => '• ' + s).join('\n');

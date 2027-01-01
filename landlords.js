@@ -522,7 +522,7 @@ function mount(app, ctx){
     try { require('./analytics').lead(req, 'signup', acc.origin); } catch (e) {}
     writeAcc(acc); idx.byEmail[acc.email] = acc.id; writeIndex(idx);
     console.log('landlords: new account ' + acc.id);
-    notify({ title: 'New landlord account', message: acc.name + ' · ' + acc.email, tags: ['house'], click: PUBLIC_BASE ? PUBLIC_BASE + '/admin#landlords' : '' });
+    notify({ title: 'New landlord account', message: acc.name + ' · ' + acc.email, tags: ['house'], email: true, origin: acc.origin, click: PUBLIC_BASE ? PUBLIC_BASE + '/admin#landlords' : '' });
     setSession(req, res, acc);
     sendVerify(req, acc).catch(() => {});
     res.redirect(303, '/account?m=welcome');
