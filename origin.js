@@ -111,4 +111,28 @@ function line(o){
   return bits.filter(Boolean).join(' · ');
 }
 
-module.exports = { of, html, label, line, classify };
+// Full plain-text attribution for an email: every fact we captured about the visit, one labelled line each, only
+// when we have the value. Used in the owner's "Report sold" email so the whole journey is visible at a glance.
+function block(o){
+  if (!o) return 'How they found us: not recorded (this sale pre-dates visit tracking).';
+  const fx = v => { v = String(v || ''); if (!/[\u00c2-\u00f4][\u0080-\u00bf]/.test(v)) return v; const t = Buffer.from(v, 'latin1').toString('utf8'); return t.includes('\ufffd') ? v : t; };
+  const L = [];
+  L.push('Source: ' + label(o) + (o.channel && o.channel !== 'Unknown' ? ' (' + o.channel + ')' : ''));
+  if (o.utm){ const u = o.utm;
+    if (u.campaign) L.push('Campaign: “' + u.campaign + '”' + (u.term ? ' · keyword “' + u.term + '”' : '') + (u.content ? ' · ad “' + u.content + '”' : ''));
+    else if (u.term) L.push('Keyword: “' + u.term + '”');
+    if (u.source || u.medium) L.push('Campaign tags: ' + [u.source, u.medium].filter(Boolean).join(' / ')); }
+  if (o.click) L.push('Ad click id: ' + o.click);
+  if (o.microsite) L.push('Microsite: ' + o.microsite);
+  if (o.referrer && o.channel !== 'Direct') L.push('Referring site: ' + o.referrer);
+  if (o.landing) L.push('First page they landed on: ' + path(o.landing));
+  if (o.here && path(o.here) !== path(o.landing || '')) L.push('Page they bought on: ' + path(o.here));
+  if (o.trail && o.trail.length > 1) L.push('Pages they viewed (' + (o.pages || o.trail.length) + '): ' + o.trail.map(path).join(' → '));
+  else if (o.pages) L.push('Pages viewed: ' + o.pages);
+  if (o.secs) L.push('Time on the site before buying: ' + dur(o.secs));
+  if (o.device) L.push('Device: ' + o.device);
+  if (o.place) L.push('Location: ' + [o.place.city, o.place.region, o.place.postcode, o.place.country].filter(Boolean).map(fx).join(', '));
+  return 'How they found us:\n' + L.map(s => '• ' + s).join('\n');
+}
+
+module.exports = { of, html, label, line, block, classify };
