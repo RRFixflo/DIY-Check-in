@@ -296,7 +296,7 @@ ${err ? `<p class="notice err" style="margin:0 0 10px">${esc(err)}</p>` : ''}
     try { fs.writeFileSync(path.join(DIR, id + '.pdf'), await buildPdf(d, lead)); fs.writeFileSync(path.join(DIR, id + '.json'), JSON.stringify(d)); } catch (e) { console.error('property report pdf failed:', e.message); }
     lead.origin = require('./origin').of(req, b);
     const L = readLeads(); L.list.unshift(lead); L.list = L.list.slice(0, 2000); writeLeads(L);
-    notify({ title: 'New lead: property report', message: `${v.name} (${v.role}) · ${v.phone} · ${v.email}\n${lead.address || pc}${lead.epc ? ' · EPC ' + lead.epc : ''}\nWants a rent valuation.`, tags: ['house_with_garden'], click: PUBLIC_BASE ? PUBLIC_BASE + '/admin#prleads' : '' });
+    notify({ title: 'New lead: property report', message: `${v.name} (${v.role}) · ${v.phone} · ${v.email}\n${lead.address || pc}${lead.epc ? ' · EPC ' + lead.epc : ''}\nWants a rent valuation.`, tags: ['house_with_garden'], email: true, origin: lead.origin, click: PUBLIC_BASE ? PUBLIC_BASE + '/admin#prleads' : '' });
     if (track) track(req, 'property_report_lead');
     try { require('./analytics').lead(req, 'property_report', lead.origin); } catch (e) {}
     emailReport(lead).catch(() => {});
