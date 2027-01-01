@@ -155,8 +155,8 @@ async function emailOwnerSale(rec, source, adminUrl){
   const text = [
     (rec.pack ? 'Pack sold' : 'Report sold') + ': ' + amount + ' (GBP).', '',
     'What: ' + what,
-    'Buyer: ' + ([rec.name, rec.email].filter(Boolean).join(' · ') || 'no name or email given'),
-    'Came from: ' + (source || 'not recorded'),
+    'Buyer: ' + ([rec.name, rec.email].filter(Boolean).join(' · ') || 'no name or email given'), '',
+    (() => { try { return require('./origin').block(rec.origin); } catch (e) { return 'Came from: ' + (source || 'not recorded'); } })(), '',
     'Paid: ' + when + ' by card' + (rec.provider === 'sumup' ? ' (SumUp)' : ' (Stripe)'),
     'Order reference: ' + rec.ref, '',
     adminUrl ? 'See it on your admin page: ' + adminUrl : '', '',
